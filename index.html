@@ -8,14 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@1,75..150,900&family=Onest:wght@400..800&display=swap">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <header class="bar">
   <a class="logo" href="#new">Pull List</a>
   <nav aria-label="Main">
     <a href="#new" data-view="new">New comics</a>
-    <a href="#absolute" data-view="absolute" hidden></a>
     <a href="#mylist" data-view="mylist">My list <b id="count" hidden></b></a>
   </nav>
   <button id="user" hidden>Sign in</button>
@@ -42,25 +41,6 @@
       </div>
       <div class="cards" id="cards"></div>
       <p class="fine">Star ratings are projections made before release from the creative team and premise. They are not reviews. Prices were read on <span class="checked"></span>, before shipping, and pre-order prices can change.</p>
-    </div>
-  </section>
-
-  <section id="view-absolute" class="view" hidden>
-    <div class="band">
-      <div class="wrap run-top">
-        <div>
-          <h1 id="run-title"></h1>
-          <p id="run-sum"></p>
-          <button class="btn yellow" id="run-add" hidden>Add the whole run to my list</button>
-        </div>
-        <div class="meter"><div class="big" id="run-pct"></div><div class="track"><i id="run-bar"></i></div></div>
-      </div>
-    </div>
-    <div class="wrap">
-      <div class="routes" id="routes" role="group" aria-label="How to catch up"></div>
-      <p class="note">Single issues here are $10 or less. The collected books cost $10 to $12, but each one holds 5 to 8 issues. They are also the only way I found to get some early issues without paying collector prices.</p>
-      <div id="runs"></div>
-      <p class="fine">Prices and stock were read on <span id="run-checked"></span>, before shipping. “Check stock” means the shop listed that price but I couldn’t confirm a copy was available.</p>
     </div>
   </section>
 
@@ -115,9 +95,9 @@
 </dialog>
 <p id="covers-note" class="wrap" hidden>Claude pages can’t load pictures from other sites. The real covers are on <a href="https://thatonedrawer.com/comics/" target="_blank" rel="noopener">thatonedrawer.com/comics</a>.</p>
 <div id="toast" role="status"></div>
-<script src="config.js?v=8"></script>
-<script src="data.js?v=8"></script>
-<script src="covers.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="data.js?v=9"></script>
+<script src="covers.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
