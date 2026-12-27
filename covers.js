@@ -11,6 +11,8 @@ const COVERS = {
 };
 
 function coverUrl(o) {
+  /* Comics found by search bring their own picture, taken only from the two databases the search uses */
+  if ('img' in o) return /^https:\/\/([\w-]+\.)*(comicvine\.gamespot\.com|cbsistatic\.com|covers\.openlibrary\.org)\//.test(o.img) ? o.img : '';
   if (COVERS[o.key] === '') return ''; /* no cover published yet */
   const own = COVERS[o.key], [shop, rest = ''] = own ? [] : (o.pic || o.link).split(/:(.*)/);
   const midtown = typeof own === 'number' ? own : shop === 'M' && parseInt(rest, 10);
@@ -26,9 +28,15 @@ function esc(s) { return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<'
 
 /* The Daredevil picture is a wraparound with the front on its right side.
    A cover, with the title in plain text behind it in case the picture can't load */
-function cover(o, style = '') {
-  const src = coverUrl(o);
-  return `<span class="cover" ${style && `style="${style}"`}><span>${esc(o.title)}${src ? '' : '<br><br>Cover not out yet'}</span>${src ? `<img src="${esc(src)}" alt="Cover of ${esc(o.title)}" loading="lazy" referrerpolicy="no-referrer"${o.key === 'daredevil-700' ? ' style="object-position:right"' : ''}>` : ''}</span>`;
+function cover(o, big) {
+  let src = coverUrl(o);
+  if (big) src = src.replace('/FUL/', '/XL/').replace('_ful.', '_xl.').replace('_450x.', '_1000x.');
+  return `<span class="cover"><span>${esc(o.title)}</span>${src ? `<img src="${esc(src)}" alt="Cover of ${esc(o.title)}" loading="lazy" referrerpolicy="no-referrer"${o.key === 'daredevil-700' ? ' style="object-position:right"' : ''}>` : ''}</span>`;
 }
-/* Take out any picture that fails, so the title shows instead of a broken image */
-addEventListener('error', e => { if (e.target.matches?.('.cover img')) e.target.remove(); }, true);
+/* If a large picture fails, try the small one. Take out any that still fails, so the title shows instead of a broken image */
+addEventListener('error', e => {
+  const t = e.target;
+  if (!t.matches?.('.cover img, #spot-wall img')) return;
+  if (t.src.includes('/XL/')) t.src = t.src.replace('/XL/', '/FUL/').replace('_xl.', '_ful.');
+  else t.remove();
+}, true);

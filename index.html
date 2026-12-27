@@ -3,40 +3,51 @@
 <head>
 <meta charset="utf-8">
 <title>Pull List</title>
-<meta name="claude:search" content="A comic book tracker with two main views: the most anticipated new Marvel and DC comics with projected star ratings, prices and shop links; and a private, account-based list of comics to want, pre-order or own. Bold blue, yellow and red comic-panel look with the published covers. Also known as a comic pull list, watchlist or collection checklist.">
+<meta name="claude:search" content="A comic book tracker: a full-screen spotlight and cover wall of anticipated Marvel and DC comics with projected ratings, prices, shop links and last day to order; a page of upcoming dates; comic search; and a private list with want, watching, pre-ordered and have columns and a monthly budget. Dark comic-cover look with halftone dots and yellow. Also known as a comic pull list, watchlist or collection tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@1,75..150,900&family=Onest:wght@400..800&display=swap">
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <header class="bar">
   <a class="logo" href="#new">Pull List</a>
   <nav aria-label="Main">
-    <a href="#new" data-view="new">New comics</a>
+    <a href="#new" data-view="new">New</a>
+    <a href="#dates" data-view="dates">Dates</a>
     <a href="#mylist" data-view="mylist">My list <b id="count" hidden></b></a>
   </nav>
+  <form id="find" role="search">
+    <input id="find-q" type="search" placeholder="Search comics" aria-label="Search comics" autocomplete="off" enterkeyhint="search">
+    <button class="btn">Search</button>
+  </form>
   <button id="user" hidden>Sign in</button>
 </header>
 
 <main>
   <section id="view-new" class="view">
-    <div class="hero">
-      <div class="hero-text">
-        <h1>What’s about to drop</h1>
-        <p id="next"></p>
-        <a class="btn yellow" id="next-link" href="#new" target="_blank" rel="noopener">Pre-order it</a>
-      </div>
-      <div class="fan" id="fan" aria-hidden="true"></div>
+    <h1 class="sr">New comics</h1>
+    <div id="spot">
+      <div id="spot-wall" aria-hidden="true"></div>
+      <div id="spot-text"></div>
+      <div id="spot-pics" aria-hidden="true"></div>
+      <button class="turn back" data-turn="-1" aria-label="Previous comic">‹</button>
+      <button class="turn" data-turn="1" aria-label="Next comic">›</button>
+      <div id="strip" role="group" aria-label="Pick a comic"></div>
     </div>
-    <div class="wrap">
-      <div class="tools" role="group" aria-label="Publisher" id="pubs">
+    <div id="soon">
+      <h2>Order soon</h2>
+      <div id="soon-list"></div>
+    </div>
+    <div class="band">
+      <div class="tools" id="pubs">
         <button data-pub="all" aria-pressed="true">All</button>
         <button data-pub="DC" aria-pressed="false">DC</button>
         <button data-pub="Marvel" aria-pressed="false">Marvel</button>
+        <button id="only" aria-pressed="false">Hide what’s on my list</button>
         <label class="sort">Sort by
-          <select id="sort"><option value="rating">Projected rating</option><option value="date">Release date</option><option value="price">Lowest price</option></select>
+          <select id="sort"><option value="rating">Projected rating</option><option value="order">Order date</option><option value="date">Release date</option><option value="deal">Biggest discount</option><option value="price">Lowest price</option></select>
         </label>
       </div>
       <div class="cards" id="cards"></div>
@@ -44,35 +55,55 @@
     </div>
   </section>
 
-  <section id="view-mylist" class="view" hidden>
+  <section id="view-dates" class="view" hidden>
+    <div class="top"><h1>Dates to know</h1>
+      <div class="tools"><button id="mine-only" aria-pressed="false">Only my list</button><button id="ics">Save to my calendar</button></div></div>
+    <div class="band"><div class="cols" id="months"></div>
+      <p class="fine">Order dates are the last day shops can order from the publisher. After that, some stop selling and others sell what they have left.</p></div>
+  </section>
+
+  <section id="view-search" class="view" hidden>
+    <div class="top"><h1>Search comics</h1>
+      <div class="tools"><button data-q="Flash">Flash</button><button data-q="Batman">Batman</button><button data-q="Superman">Superman</button><button data-q="Spider-Man">Spider-Man</button><button data-q="X-Men">X-Men</button></div></div>
     <div class="band">
-      <div class="wrap">
-        <h1>My list</h1>
-        <div class="stats" id="stats"></div>
+      <div id="vine">
+        <h2>Turn on single issues</h2>
+        <p>Search finds collected books right away. To find single issues of any series, add a free Comic Vine key. It takes about two minutes, and you only do it once.</p>
+        <ol><li>Sign up or sign in at <a href="https://comicvine.gamespot.com/api/" target="_blank" rel="noopener">comicvine.gamespot.com/api</a>.</li><li>Copy the key that page shows you.</li><li>Paste it here. It is saved to your account only.</li></ol>
+        <form id="vine-form"><input id="vine-key" type="password" autocomplete="off" aria-label="Comic Vine key" placeholder="Comic Vine key"><button class="btn yellow" id="vine-go">Turn on</button></form>
+        <p id="vine-out"><b>Sign in first, so the key has somewhere to be saved.</b></p>
       </div>
+      <div id="find-out"></div>
+      <p class="fine">Single issues from <a href="https://comicvine.gamespot.com/" target="_blank" rel="noopener">Comic Vine</a>, books from <a href="https://openlibrary.org/" target="_blank" rel="noopener">Open Library</a>. Neither knows what shops have in stock, so your list links to shop searches instead. <button id="vine-off" class="plain" hidden>Remove my Comic Vine key</button></p>
     </div>
-    <div class="wrap" id="gate">
+  </section>
+
+  <section id="view-mylist" class="view" hidden>
+    <div class="top"><h1>My list</h1><div class="stats signed-in" id="stats"></div></div>
+    <div class="band" id="gate">
       <p id="gate-text">Loading your list.</p>
-      <button class="btn red" id="gate-in" hidden>Sign in</button> <button class="btn" id="gate-up" hidden>Create an account</button>
+      <button class="btn yellow" id="gate-in" hidden>Sign in</button> <button class="btn" id="gate-up" hidden>Create an account</button>
     </div>
-    <div class="wrap" id="mine" hidden>
-      <form id="add">
-        <h2>Add a comic</h2>
-        <label class="wide">Title<input id="f-title" required maxlength="120" placeholder="Series and issue number"></label>
-        <label>Status<select id="f-status"><option value="want">Want</option><option value="ordered">Pre-ordered</option><option value="have">Have</option></select></label>
-        <label>Price<input id="f-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="4.99"></label>
-        <label class="wide">Link<input id="f-link" type="url" placeholder="https://"></label>
-        <button class="btn red">Add to my list</button>
-      </form>
-      <div class="tools" role="group" aria-label="Status" id="filters">
-        <button data-f="all" aria-pressed="true">All</button>
-        <button data-f="want" aria-pressed="false">Want</button>
-        <button data-f="ordered" aria-pressed="false">Pre-ordered</button>
-        <button data-f="have" aria-pressed="false">Have</button>
+    <div class="band" id="mine" hidden>
+      <div id="money"><h2>What’s coming up</h2>
+        <label>Monthly budget $<input id="budget" type="number" min="0" step="1" inputmode="decimal" placeholder="40"></label>
+        <div id="spend"></div></div>
+      <div class="tools">
+        <label>Group by <select id="group"><option value="status">Status</option><option value="shop">Shop, for buying</option><option value="series">Series</option></select></label>
         <label class="sort">Find <input id="q" type="search" placeholder="Batman"></label>
       </div>
-      <div id="list"></div>
-      <details class="backup">
+      <div class="cols" id="list"></div>
+      <details class="more">
+        <summary>Add a comic by hand</summary>
+        <form id="add">
+          <label class="wide">Title<input id="f-title" required maxlength="120" placeholder="Series and issue number"></label>
+          <label>Status<select id="f-status"><option value="want">Want</option><option value="watch">Watching</option><option value="ordered">Pre-ordered</option><option value="have">Have</option></select></label>
+          <label>Price<input id="f-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="4.99"></label>
+          <label class="wide">Link<input id="f-link" type="url" placeholder="https://"></label>
+          <button class="btn yellow">Add to my list</button>
+        </form>
+      </details>
+      <details class="more">
         <summary>Back up or move my list</summary>
         <p>Copy this text and paste it into the same box on another device or copy of this site, then press Restore.</p>
         <textarea id="backup" rows="4" aria-label="Backup text" spellcheck="false"></textarea>
@@ -82,6 +113,7 @@
     </div>
   </section>
 </main>
+<dialog id="detail" aria-label="Comic details"><button id="detail-close" class="btn">Close</button><div id="detail-in"></div></dialog>
 <dialog id="auth" aria-labelledby="auth-title">
   <form id="auth-form" novalidate>
     <h2 id="auth-title">Sign in</h2>
@@ -89,15 +121,15 @@
     <label><span id="auth-name">Email or username</span><input id="auth-user" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Password<input id="auth-pass" type="password"></label>
     <p id="auth-err" role="alert"></p>
-    <button class="btn red" id="auth-go">Sign in</button>
+    <button class="btn yellow" id="auth-go">Sign in</button>
     <div class="auth-more"><button class="btn" type="button" id="auth-swap">Create an account</button><button class="btn" type="button" id="auth-close">Cancel</button></div>
   </form>
 </dialog>
-<p id="covers-note" class="wrap" hidden>Claude pages can’t load pictures from other sites. The real covers are on <a href="https://thatonedrawer.com/comics/" target="_blank" rel="noopener">thatonedrawer.com/comics</a>.</p>
+<p id="covers-note" hidden>Claude pages can’t load pictures from other sites. The real covers are on <a href="https://thatonedrawer.com/comics/" target="_blank" rel="noopener">thatonedrawer.com/comics</a>.</p>
 <div id="toast" role="status"></div>
-<script src="config.js?v=10"></script>
-<script src="data.js?v=10"></script>
-<script src="covers.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="data.js?v=11"></script>
+<script src="covers.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

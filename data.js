@@ -26,7 +26,8 @@ const SHOPS = {
 const NEW = [
   { id: 'absolute-justice-1', pub: 'DC', title: 'Absolute Justice', no: '#1 of 5', date: '2027-04-07', by: 'Jason Aaron, Juan Ferreyra',
     cover: 5.99, orderBy: '2027-01-11',
-    offers: [['M:2626331-absolute-justice-1-cover-a-regular-juan-ferreyra-cover-dc-all-in/', 3.89]], rating: 4.8,
+    offers: [['M:2626331-absolute-justice-1-cover-a-regular-juan-ferreyra-cover-dc-all-in/', 3.89],
+      ['T:dec26cat-absolute-justice1of-5-cvr-a-juan-ferreyra1226dc0001', 5.99]], rating: 4.8,
     text: 'The first Absolute Universe event. Darkseid sends his angels after the heroes of this darker Earth, and Batman, Superman, Wonder Woman, Flash, Green Lantern and Martian Manhunter have to stand together for the first time.',
     why: 'Aaron already writes Absolute Superman, and DC says it has no tie-ins to buy.' },
   { id: 'shadow-of-the-bat-1', pub: 'DC', title: 'Batman: Shadow of the Bat', no: '#1', date: '2027-02-24', by: 'Deniz Camp, Javier Rodríguez',
