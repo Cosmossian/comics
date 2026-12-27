@@ -3,6 +3,11 @@
    Everything else is listed here by the key used in app.js. To add one, copy the picture's file name from Third Eye Comics,
    or put a Midtown product number. */
 const COVERS = {
+  'batman:v2': 'dc-comics-graphic-novel-absolute-batman-tp-vol-02-abomination-9781799507512-0925dc0220-1202620910.jpg',
+  'batman:v4': 'dc-comics-graphic-novel-absolute-batman-tp-vol-04-the-straw-man-release-date-03-02-2027-9781799516194-1026dc0197-1259805359.jpg',
+  'wonder-woman:v2': 'dc-comics-graphic-novel-absolute-wonder-woman-tp-vol-02-as-my-mothers-made-me-9781799507543-1025dc0197-1266147440.jpg',
+  'superman:v2': 'dc-comics-graphic-novel-absolute-superman-tp-vol-02-son-of-the-demon-9781799507529-1025dc0195-1194877279.jpg',
+  'green-arrow:v1': 'dc-comics-graphic-novel-absolute-green-arrow-tp-vol-01-the-longbow-killer-release-date-02-23-2027-9781799517214-1026dc0199-1259336006.jpg',
   'batman:1': 'dc-comics-comic-books-absolute-batman-1-cvr-a-nick-dragotta-76194138584600111-0824dc016-42524975005948.jpg',
   'batman:2': 'dc-comics-comic-books-absolute-batman-2-cvr-a-nick-dragotta-76194138584600211-0924dc012-42847321719036.jpg',
   'batman:4': 'dc-comics-comic-books-absolute-batman-4-cvr-a-nick-dragotta-76194138584600411-1124dc017-42855142654204.jpg',
@@ -54,7 +59,7 @@ const COVERS = {
   'flash:7': 'dc-comics-comic-books-absolute-flash-7-cvr-a-nick-robles-76194138792500711-0725dc046-1174354721.jpg',
   'flash:8': 'dc-comics-comic-books-absolute-flash-8-cvr-a-nick-robles-76194138792500811-0825dc0064-1179664353.jpg',
   'flash:9': 'dc-comics-comic-books-absolute-flash-9-cvr-a-nick-robles-76194138792500911-0925dc0066-1199976489.jpg',
-  'flash:17': 'dc-comics-comic-books-absolute-flash-17-cvr-a-nick-robles-76194138792501711-0526dc0034-1232766031.jpg',
+  'flash:17': 2555997,
   'flash:23': 'dc-comics-comic-books-absolute-flash-23-cvr-a-nick-robles-release-date-01-20-2027-76194138792502311-1126dc0067-1272158727.jpg',
   'flash:24': 'dc-comics-comic-books-absolute-flash-24-cvr-a-nick-robles-release-date-02-17-2027-76194138792502411-1226dc0031-1268804875.jpg',
   'flash:25': 'dc-comics-comic-books-absolute-flash-25-cvr-a-nick-robles-release-date-03-17-2027-76194138792502511-0127dc0024-1273263750.jpg',
@@ -68,9 +73,9 @@ const COVERS = {
   'green-lantern:12': 'dc-comics-comic-books-absolute-green-lantern-12-cvr-a-jahnoy-lindsay-76194138648501211-0126dc0080-1212123184.jpg',
   'green-lantern:19': 'dc-comics-comic-books-absolute-green-lantern-19-cvr-a-jahnoy-lindsay-release-date-10-07-2026-76194138648501911-0826dc0085-1258468968.jpg',
   'green-lantern:21': 'dc-comics-comic-books-absolute-green-lantern-21-cvr-a-jahnoy-lindsay-release-date-12-16-2026-76194138648502111-1026dc0059-1266925711.jpg',
-  'green-lantern:22': 'dc-comics-comic-books-absolute-green-lantern-22-cvr-a-jahnoy-lindsay-release-date-01-06-2027-76194138648502211-1126dc0071-1264238660.jpg',
+  'green-lantern:22': 2617146,
   'green-lantern:23': 'dc-comics-comic-books-absolute-green-lantern-23-cvr-a-jahnoy-lindsay-release-date-02-03-2027-76194138648502311-1226dc0035-1268804938.jpg',
-  'green-lantern:24': 'dc-comics-comic-books-absolute-green-lantern-24-cvr-a-jahnoy-lindsay-release-date-04-07-2027-76194138648502411-0127dc0015-1273263749.jpg',
+  'green-lantern:24': '',
   'martian-manhunter:1': 'dc-comics-comic-books-absolute-martian-manhunter-1-of-6-cvr-a-javier-rodriguez-76194138788800111-0125dc047-43394585264380.jpg',
   'martian-manhunter:2': 'dc-comics-comic-books-absolute-martian-manhunter-2-of-6-cvr-a-javier-rodriguez-76194138788800211-0225dc060-43721515172092.jpg',
   'martian-manhunter:3': 'dc-comics-comic-books-absolute-martian-manhunter-3-of-6-cvr-a-javier-rodriguez-76194138788800311-0325dc038-1133422937.jpg',
@@ -103,6 +108,7 @@ const COVERS = {
 };
 
 function coverUrl(o) {
+  if (COVERS[o.key] === '') return ''; /* no cover published yet */
   const own = COVERS[o.key], [shop, rest = ''] = own ? [] : o.link.split(/:(.*)/);
   const midtown = typeof own === 'number' ? own : shop === 'M' && parseInt(rest, 10);
   if (midtown) return `https://www.midtowncomics.com/images/PRODUCT/FUL/${midtown}_ful.jpg`;
@@ -121,10 +127,11 @@ function readable(hex) {
   return r * .3 + g * .59 + b * .11 > 140 ? '#111114' : '#fff';
 }
 
-/* A cover, with the title in plain text behind it in case the picture can't load */
+/* The Daredevil picture is a wraparound with the front on its right side.
+   A cover, with the title in plain text behind it in case the picture can't load */
 function cover(o, style = '') {
   const src = coverUrl(o);
-  return `<span class="cover" ${style && `style="${style}"`}><span>${esc(o.title)}</span>${src ? `<img src="${esc(src)}" alt="Cover of ${esc(o.title)}" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>`;
+  return `<span class="cover" ${style && `style="${style}"`}><span>${esc(o.title)}${src ? '' : '<br><br>Cover not out yet'}</span>${src ? `<img src="${esc(src)}" alt="Cover of ${esc(o.title)}" loading="lazy" referrerpolicy="no-referrer"${o.key === 'daredevil-700' ? ' style="object-position:right"' : ''}>` : ''}</span>`;
 }
 /* Take out any picture that fails, so the title shows instead of a broken image */
 addEventListener('error', e => { if (e.target.matches?.('.cover img')) e.target.remove(); }, true);
