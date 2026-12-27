@@ -14,26 +14,68 @@ const shopOf = link => (link[1] === ':' && SHOPS[link[0]] ? SHOPS[link[0]][0] : 
 const span = text => text.split(',').flatMap(p => { const m = p.match(/^(\d+)-(\d+)$/); return m ? Array.from({ length: m[2] - m[1] + 1 }, (_, i) => String(+m[1] + i)) : [p]; });
 const label = n => (/^\d/.test(n) ? '#' + n : n);
 
-/* ---------- Turn the data into one catalog of items ---------- */
-const items = new Map();
-for (const r of RUNS) {
-  r.list = r.issues.map(([n, price, state, link, note, date]) => ({ key: r.id + ':' + n, run: r, n, price, state, link, note, date, title: r.name + ' ' + label(n) }));
-  r.vols = r.books.map(([n, name, price, link, holds, date]) => ({ key: r.id + ':v' + n, run: r, vol: n, name, price, link, date, holds: span(holds), title: r.name + ' Vol. ' + n + ': ' + name }));
-  for (const i of r.list) { i.book = r.vols.find(v => v.holds.includes(i.n)); items.set(i.key, i); }
-  for (const v of r.vols) items.set(v.key, v);
+/* ---------- Turn the data into one catalog of items ----------
+   A run is a set of series with every issue listed. In these public files it is only there locked,
+   in run.txt. The key is saved in the account it belongs to, as saved.catalog = { key }, so only that account sees it.
+   Unlocked it is { checked, tab, title, runs, covers }. tools/run.mjs locks a new version.
+   Each run: { id, name, by, c: [color, color], issues, books, keys }
+     keys (optional) = { issue: key } for an issue that was already saved in lists under another key
+   Each issue: [issue, price, state, link, note, date]
+     state: in = in stock when checked, pre = pre-order, ask = listed at this price but stock was not confirmed,
+            book = no single copy found at $10 or less, read it in a book
+   Each book: [volume, name, price, link, issues inside, date] */
+const items = new Map(), PUBLIC_COVERS = COVERS;
+let RUNS = [], allIssues = [], runKey = '';
+const okRun = r => /^[\w-]+$/.test(r.id) && r.c.every(c => /^#[0-9a-f]{3,6}$/i.test(c)) &&
+  [...r.issues.map(x => [x[1], x[3]]), ...r.books.map(x => [x[2], x[3]])].every(([price, link]) => typeof price === 'number' && /^([A-Z]:|https:\/\/|$)/.test(link)) &&
+  r.books.every(b => /^\w+$/.test(b[0]) && typeof b[4] === 'string');
+function okCatalog(c) { try { return c.runs.length > 0 && c.runs.every(okRun); } catch { return false; } }
+
+function build(catalog) {
+  RUNS = okCatalog(catalog) ? catalog.runs : [];
+  COVERS = { ...PUBLIC_COVERS, ...(RUNS.length ? catalog.covers : {}) };
+  items.clear();
+  for (const r of RUNS) {
+    r.list = r.issues.map(([n, price, state, link, note, date]) => ({ key: r.keys?.[n] || r.id + ':' + n, run: r, n, price, state, link, note, date, title: r.name + ' ' + label(n) }));
+    r.vols = r.books.map(([n, name, price, link, holds, date]) => ({ key: r.id + ':v' + n, run: r, vol: n, name, price, link, date, holds: span(holds), title: r.name + ' Vol. ' + n + ': ' + name }));
+    for (const i of r.list) { i.book = r.vols.find(v => v.holds.includes(i.n)); items.set(i.key, i); }
+    for (const v of r.vols) items.set(v.key, v);
+  }
+  /* PAST comics are no longer shown as new, but stay here so lists that hold them keep working */
+  for (const c of [...NEW, ...PAST]) {
+    c.key ||= c.id;
+    if (!items.has(c.key)) items.set(c.key, { key: c.key, title: c.title + ' ' + c.no, price: c.price, link: c.link, date: c.date });
+  }
+  allIssues = RUNS.flatMap(r => r.list);
+  items.set('absolute-run', { key: 'absolute-run', title: 'The whole run', hidden: true });
+  document.querySelector('[data-view=absolute]').hidden = !RUNS.length;
+  document.querySelector('[data-view=absolute]').textContent = RUNS.length ? catalog.tab : '';
+  $('run-title').textContent = RUNS.length ? catalog.title : '';
+  if (RUNS.length) $('run-checked').textContent = nice(catalog.checked);
 }
-for (const c of NEW) {
-  /* Black Canary is in both places, so both places share one entry */
-  c.key = c.id === 'absolute-black-canary-1' ? 'green-arrow:Black Canary' : c.id;
-  if (!items.has(c.key)) items.set(c.key, { key: c.key, title: c.title + ' ' + c.no, price: c.price, link: c.link, date: c.date });
+build(null);
+
+const okKey = k => typeof k === 'string' && /^[\w-]{43}$/.test(k);
+const bytes = b64 => Uint8Array.from(atob(b64.trim().replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+/* Match the run on screen to the key in this account's list */
+async function useKey(key) {
+  runKey = key;
+  if (RUNS.length) { build(null); show(); }
+  if (!okKey(key)) return;
+  try {
+    const file = await fetch('run.txt', { cache: 'no-cache' });
+    if (!file.ok) throw 0;
+    const all = bytes(await file.text()), k = await crypto.subtle.importKey('raw', bytes(key), 'AES-GCM', false, ['decrypt']);
+    const text = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, k, all.slice(12)));
+    if (runKey !== key) return;
+    build(JSON.parse(text)); show(); render();
+  } catch { if (runKey === key) toast('Your private run could not load. Reload the page to try again.'); }
 }
-const allIssues = RUNS.flatMap(r => r.list);
-items.set('absolute-run', { key: 'absolute-run', title: 'The whole Absolute run', hidden: true });
 
 /* ---------- Saved choices ----------
    Every list belongs to one account and starts empty. Nothing about a list is kept in this file or in data.js.
    saved[key] = { s: status } or, for comics added by hand, { s, title, price, link }.
-   saved[RUN] = { s: 'want' } means "I want the whole Absolute run", so every issue counts as wanted, and so does Absolute Justice #1. */
+   saved[RUN] = { s: 'want' } means "I want the whole run", so every issue counts as wanted, and so does Absolute Justice #1. */
 const RUN = 'absolute-run', MODE = 'pull-list-mode';
 let saved = {}, mode = 'singles', pub = 'all', filter = 'all';
 let store = null;        /* where this account's list is kept: { put(key, value) } */
@@ -238,7 +280,7 @@ function drawHero() {
     $('next').textContent = `Next up: ${next.title} ${next.no}, ${days ? `in ${days} day${days > 1 ? 's' : ''}` : 'out today'}. ${money(next.price)} at ${next.shop || shopOf(next.link)}.`;
     $('next-link').href = url(next.link);
   } else { $('next').textContent = 'Everything here is out now.'; $('next-link').hidden = true; }
-  const show = ['static-1', 'hulk-war-1', 'magneto-end-of-days-1', 'shadow-of-the-bat-1', 'absolute-justice-1'].map(id => NEW.find(c => c.id === id));
+  const show = [...NEW].sort((a, b) => b.rating - a.rating).slice(0, 5).reverse();
   const at = [[-88, 12, -15], [88, 12, 15], [-47, 4, -7], [47, 4, 7], [0, 0, 0]];
   $('fan').innerHTML = show.map((c, i) => cover(items.get(c.key), `--x:${at[i][0]}%;--y:${at[i][1]}%;--r:${at[i][2]}deg`)).join('');
 }
@@ -272,6 +314,7 @@ function bookTile(v) {
   return `<div class="tile ${got ? 'got' : ''}"><a href="${esc(url(v.link))}" target="_blank" rel="noopener">${cover(v)}<strong>Vol. ${v.vol}: ${esc(v.name)}</strong><span class="cost">${v.price ? money(v.price) : 'Out ' + nice(v.date)}</span><small>Holds ${esc(holds)}${v.price ? `, ${money(v.price / v.holds.length)} an issue` : ', price not posted yet'}</small></a><button data-tick="${esc(v.key)}" data-to="have" aria-pressed="${got}">${got ? 'Got it' : 'Mark as got'}</button></div>`;
 }
 function drawRun() {
+  if (!RUNS.length) { for (const id of ['runs', 'routes', 'run-sum', 'run-pct']) $(id).textContent = ''; return; }
   const got = allIssues.filter(have).length, total = allIssues.length;
   const singles = allIssues.filter(i => i.state !== 'book').length;
   $('run-sum').textContent = `${total} comics across ${RUNS.length} series, including upcoming pre-orders. ${singles} of them can be had as singles for $10 or less. The other ${total - singles} are in the collected books.`;
@@ -281,8 +324,8 @@ function drawRun() {
     const p = plan(id), n = p.unpriced.size;
     return `<button data-mode="${id}" aria-pressed="${mode === id}"><span>${name}</span><span class="big">${money(p.cost)}</span><span>${p.singles.length} singles and ${p.books.size} books left to buy${n ? `, plus ${n} upcoming book${n > 1 ? 's' : ''} with no price yet` : ''}.</span><span>${text}</span></button>`;
   }).join('');
-  const justice = NEW.find(c => c.id === 'absolute-justice-1');
-  $('runs').innerHTML = `<div class="solo">${card(justice)}</div>` + RUNS.map(r => `<section class="run" style="--a:${r.c[0]};--t:${readable(r.c[0])}"><header><h2>${esc(r.name)}</h2><span>${esc(r.by)}${r.done ? ' · Finished' : ''} · ${r.list.filter(have).length} of ${r.list.length} collected</span></header>
+  const justice = NEW.find(c => c.id === 'absolute-justice-1' && !items.get(c.key).run);
+  $('runs').innerHTML = (justice ? `<div class="solo">${card(justice)}</div>` : '') + RUNS.map(r => `<section class="run" style="--a:${r.c[0]};--t:${readable(r.c[0])}"><header><h2>${esc(r.name)}</h2><span>${esc(r.by)}${r.done ? ' · Finished' : ''} · ${r.list.filter(have).length} of ${r.list.length} collected</span></header>
     <div class="books">${r.vols.map(bookTile).join('')}</div><div class="tiles">${r.list.map(tile).join('')}</div></section>`).join('');
 }
 
@@ -315,6 +358,8 @@ function drawList() {
 
 function render() {
   const f = document.activeElement?.dataset || {}, y = scrollY;
+  const key = saved.catalog?.key || '';
+  if (key !== runKey) useKey(key);
   drawNew(); drawRun(); drawList(); drawAccount();
   $('covers-note').hidden = !window.claude?.use;
   scrollTo(0, y);
@@ -323,11 +368,10 @@ function render() {
   if (same) [...document.querySelectorAll(same)].find(e => e.offsetParent)?.focus({ preventScroll: true });
 }
 
-function route() {
-  const v = ['new', 'absolute', 'mylist'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'new';
+function show() {
+  const v = (RUNS.length ? ['new', 'absolute', 'mylist'] : ['new', 'mylist']).includes(location.hash.slice(1)) ? location.hash.slice(1) : 'new';
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'view-' + v;
   for (const a of document.querySelectorAll('[data-view]')) a.dataset.view === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  scrollTo(0, 0);
 }
 
 function press(group, el) { for (const b of $(group).querySelectorAll('button')) b.setAttribute('aria-pressed', b === el); }
@@ -368,15 +412,15 @@ $('restore').addEventListener('click', () => {
   try {
     const got = JSON.parse($('backup').value);
     if (!got || typeof got !== 'object' || Array.isArray(got)) throw 0;
-    for (const [k, v] of Object.entries(got)) if (v && typeof v === 'object' && (v.s === '' || LABEL[v.s])) keep(k, v);
+    for (const [k, v] of Object.entries(got)) if (v && typeof v === 'object' && (k === 'catalog' ? okKey(v.key) : v.s === '' || LABEL[v.s])) keep(k, v);
     render(); toast('List restored');
   } catch { toast('That text is not a backup from this site.'); }
 });
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => { show(); scrollTo(0, 0); });
 
 for (const s of document.querySelectorAll('.checked')) s.textContent = nice(CHECKED);
 /* On thatonedrawer.com, add the bar that every page there shares */
 if (/(^|\.)thatonedrawer\.com$/.test(location.hostname)) { const n = document.createElement('script'); n.src = '/nav.js'; document.head.append(n); }
-drawHero(); render(); route();
+drawHero(); render(); show();
 window.claude?.use ? connectClaude().catch(() => clear('off')) : connectSite();
 }
