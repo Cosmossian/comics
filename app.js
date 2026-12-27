@@ -219,7 +219,7 @@ function pick(key) {
 }
 function card(c) {
   const shop = c.shop || shopOf(c.link), off = c.cover > c.price;
-  return `<article class="card"><div class="pic">${cover(c)}</div><div class="body">
+  return `<article class="card"><div class="pic">${cover(items.get(c.key))}</div><div class="body">
     <div><h2>${esc(c.title)} ${esc(c.no)}</h2><p class="meta">${nice(c.date)} · ${esc(c.by)}</p></div>
     <div class="rate"><span class="stars" aria-hidden="true">★★★★★<i style="width:${c.rating * 20}%">★★★★★</i></span>${c.rating.toFixed(1)} out of 5 projected</div>
     <p>${esc(c.text)}</p><p class="why"><b>Why that score:</b> ${esc(c.why)}</p>${c.note && day(c.date) > new Date() ? `<p class="tip">${esc(c.note)}</p>` : ''}
@@ -240,7 +240,7 @@ function drawHero() {
   } else { $('next').textContent = 'Everything here is out now.'; $('next-link').hidden = true; }
   const show = ['static-1', 'hulk-war-1', 'magneto-end-of-days-1', 'shadow-of-the-bat-1', 'absolute-justice-1'].map(id => NEW.find(c => c.id === id));
   const at = [[-88, 12, -15], [88, 12, 15], [-47, 4, -7], [47, 4, 7], [0, 0, 0]];
-  $('fan').innerHTML = show.map((c, i) => cover(c).replace('<svg ', `<svg style="--x:${at[i][0]}%;--y:${at[i][1]}%;--r:${at[i][2]}deg" `)).join('');
+  $('fan').innerHTML = show.map((c, i) => cover(items.get(c.key), `--x:${at[i][0]}%;--y:${at[i][1]}%;--r:${at[i][2]}deg`)).join('');
 }
 
 /* ---------- The Absolute run ----------
@@ -264,12 +264,12 @@ function tile(i) {
     : `<span class="cost">${money(i.price)}</span><small>${[pre && nice(i.date), i.note, shopOf(i.link), i.state === 'ask' && 'Check stock'].filter(Boolean).map(esc).join(' · ')}</small>`;
   const next = pre && !got ? 'ordered' : 'have', on = next === 'ordered' ? ordered : got;
   const text = got ? 'Got it' : ordered ? 'Ordered' : pre ? 'Mark pre-ordered' : 'Mark as got';
-  return `<div class="tile ${got || ordered ? 'got' : ''} ${viaBook ? 'off' : ''}"><a href="${esc(link)}" target="_blank" rel="noopener"><strong>${esc(label(i.n))}</strong>${line}</a><button data-tick="${esc(i.key)}" data-to="${next}" aria-pressed="${on}" aria-label="${esc(i.title)}: ${text}">${inBook(i) ? 'In your Vol. ' + i.book.vol : text}</button></div>`;
+  return `<div class="tile ${got || ordered ? 'got' : ''} ${viaBook ? 'off' : ''}"><a href="${esc(link)}" target="_blank" rel="noopener">${cover(i)}<strong>${esc(label(i.n))}</strong>${line}</a><button data-tick="${esc(i.key)}" data-to="${next}" aria-pressed="${on}" aria-label="${esc(i.title)}: ${text}">${inBook(i) ? 'In your Vol. ' + i.book.vol : text}</button></div>`;
 }
 function bookTile(v) {
   const got = status(v.key) === 'have', first = v.holds[0], nums = v.holds.filter(h => /^\d/.test(h)), rest = v.holds.filter(h => !/^\d/.test(h));
   const holds = `#${nums[0]} to #${nums[nums.length - 1]}${rest.length ? ' plus ' + rest.join(' and ') : ''}`;
-  return `<div class="tile ${got ? 'got' : ''}"><a href="${esc(url(v.link))}" target="_blank" rel="noopener"><strong>Vol. ${v.vol}: ${esc(v.name)}</strong><span class="cost">${v.price ? money(v.price) : 'Out ' + nice(v.date)}</span><small>Holds ${esc(holds)}${v.price ? `, ${money(v.price / v.holds.length)} an issue` : ', price not posted yet'}</small></a><button data-tick="${esc(v.key)}" data-to="have" aria-pressed="${got}">${got ? 'Got it' : 'Mark as got'}</button></div>`;
+  return `<div class="tile ${got ? 'got' : ''}"><a href="${esc(url(v.link))}" target="_blank" rel="noopener">${cover(v)}<strong>Vol. ${v.vol}: ${esc(v.name)}</strong><span class="cost">${v.price ? money(v.price) : 'Out ' + nice(v.date)}</span><small>Holds ${esc(holds)}${v.price ? `, ${money(v.price / v.holds.length)} an issue` : ', price not posted yet'}</small></a><button data-tick="${esc(v.key)}" data-to="have" aria-pressed="${got}">${got ? 'Got it' : 'Mark as got'}</button></div>`;
 }
 function drawRun() {
   const got = allIssues.filter(have).length, total = allIssues.length;
@@ -291,7 +291,7 @@ function row(o) {
   const s = counted(o), link = url(o.link), safe = /^https:\/\//.test(link);
   const sub = [o.date && nice(o.date), o.note, o.state === 'book' && `Read it in Vol. ${o.book.vol}`].filter(Boolean).join(' · ');
   const name = safe ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(o.title)}</a>` : esc(o.title);
-  return `<div class="row"><div class="t">${name}${sub ? `<small>${esc(sub)}</small>` : ''}</div><span class="cost">${o.price ? money(o.price) : ''}</span>
+  return `<div class="row"><div class="thumb">${items.has(o.key) ? cover(o) : ''}</div><div class="t">${name}${sub ? `<small>${esc(sub)}</small>` : ''}</div><span class="cost">${o.price ? money(o.price) : ''}</span>
     <select data-row="${esc(o.key)}" aria-label="Status of ${esc(o.title)}">${Object.entries(LABEL).map(([v, t]) => `<option value="${v}" ${v === s ? 'selected' : ''}>${t}</option>`).join('')}<option value="">Remove</option></select></div>`;
 }
 const open = new Set();
@@ -316,6 +316,7 @@ function drawList() {
 function render() {
   const f = document.activeElement?.dataset || {}, y = scrollY;
   drawNew(); drawRun(); drawList(); drawAccount();
+  $('covers-note').hidden = !window.claude?.use;
   scrollTo(0, y);
   /* Keep keyboard focus on the control that was just used */
   const same = f.set ? `[data-set="${CSS.escape(f.set)}"][data-s="${f.s}"]` : f.tick ? `[data-tick="${CSS.escape(f.tick)}"]` : f.mode ? `[data-mode="${f.mode}"]` : f.row ? `[data-row="${CSS.escape(f.row)}"]` : '';

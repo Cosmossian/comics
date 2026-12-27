@@ -4,7 +4,7 @@ A comic tracker: anticipated Marvel and DC comics, a checklist for the whole DC 
 
 - `index.html`, `styles.css`: the page and its look.
 - `data.js`: every comic, price, link and rating. This is the only file to edit when prices or releases change. Update `CHECKED` at the same time.
-- `art.js`: the drawn covers.
+- `covers.js`: where each real cover image comes from. The images load from the shops and are not stored here.
 - `app.js`: the lists, totals and saving.
 
 - `config.js`: Supabase URL and anon key (same project and sign-in as the Library, the Recipe Box and the Study).
