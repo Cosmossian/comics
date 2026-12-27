@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pull List</title>
+<meta name="claude:search" content="A comic book tracker with three views: the most anticipated new Marvel and DC comics with projected star ratings, prices and shop links; a checklist of every DC Absolute series issue with a link and price; and a personal list of comics to want, pre-order or own. Bold blue, yellow and red comic-panel look with drawn covers. Also known as a comic pull list, watchlist or collection checklist.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@1,75..150,900&family=Onest:wght@400..800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="#new">Pull List</a>
+  <nav aria-label="Main">
+    <a href="#new" data-view="new">New comics</a>
+    <a href="#absolute" data-view="absolute">Absolute run</a>
+    <a href="#mylist" data-view="mylist">My list <b id="count"></b></a>
+  </nav>
+</header>
+
+<main>
+  <section id="view-new" class="view">
+    <div class="hero">
+      <div class="hero-text">
+        <h1>What’s about to drop</h1>
+        <p id="next"></p>
+        <a class="btn yellow" id="next-link" href="#new" target="_blank" rel="noopener">Pre-order it</a>
+      </div>
+      <div class="fan" id="fan" aria-hidden="true"></div>
+    </div>
+    <div class="wrap">
+      <div class="tools" role="group" aria-label="Publisher" id="pubs">
+        <button data-pub="all" aria-pressed="true">All</button>
+        <button data-pub="DC" aria-pressed="false">DC</button>
+        <button data-pub="Marvel" aria-pressed="false">Marvel</button>
+        <label class="sort">Sort by
+          <select id="sort"><option value="rating">Projected rating</option><option value="date">Release date</option><option value="price">Lowest price</option></select>
+        </label>
+      </div>
+      <div class="cards" id="cards"></div>
+      <p class="fine">Star ratings are projections made before release from the creative team and premise. They are not reviews. Prices were read on <span class="checked"></span>, before shipping, and pre-order prices can change.</p>
+    </div>
+  </section>
+
+  <section id="view-absolute" class="view" hidden>
+    <div class="band">
+      <div class="wrap run-top">
+        <div>
+          <h1>Every Absolute comic</h1>
+          <p id="run-sum"></p>
+        </div>
+        <div class="meter"><div class="big" id="run-pct"></div><div class="track"><i id="run-bar"></i></div></div>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="routes" id="routes" role="group" aria-label="How to catch up"></div>
+      <p class="note">Single issues here are $10 or less. The collected books cost $10 to $12, a little over your range, but each one holds 5 to 8 issues. They are also the only way I found to get some early issues without paying collector prices.</p>
+      <div id="runs"></div>
+      <p class="fine">Prices and stock were read on <span class="checked"></span>, before shipping. “Check stock” means the shop listed that price but I couldn’t confirm a copy was available.</p>
+    </div>
+  </section>
+
+  <section id="view-mylist" class="view" hidden>
+    <div class="band">
+      <div class="wrap">
+        <h1>My list</h1>
+        <div class="stats" id="stats"></div>
+      </div>
+    </div>
+    <div class="wrap">
+      <form id="add">
+        <h2>Add a comic</h2>
+        <label class="wide">Title<input id="f-title" required maxlength="120" placeholder="Series and issue number"></label>
+        <label>Status<select id="f-status"><option value="want">Want</option><option value="ordered">Pre-ordered</option><option value="have">Have</option></select></label>
+        <label>Price<input id="f-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="4.99"></label>
+        <label class="wide">Link<input id="f-link" type="url" placeholder="https://"></label>
+        <button class="btn red">Add to my list</button>
+      </form>
+      <div class="tools" role="group" aria-label="Status" id="filters">
+        <button data-f="all" aria-pressed="true">All</button>
+        <button data-f="want" aria-pressed="false">Want</button>
+        <button data-f="ordered" aria-pressed="false">Pre-ordered</button>
+        <button data-f="have" aria-pressed="false">Have</button>
+        <label class="sort">Find <input id="q" type="search" placeholder="Batman"></label>
+      </div>
+      <div id="list"></div>
+      <details class="backup">
+        <summary>Back up or move my list</summary>
+        <p>Copy this text and paste it into the same box on another device or copy of this site, then press Restore.</p>
+        <textarea id="backup" rows="4" aria-label="Backup text" spellcheck="false"></textarea>
+        <button class="btn" id="copy" type="button">Copy</button> <button class="btn" id="restore" type="button">Restore</button>
+      </details>
+      <p class="fine" id="where"></p>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
