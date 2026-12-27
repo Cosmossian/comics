@@ -20,7 +20,7 @@ const SHOPS = {
    orderBy = the last day shops can order it from the publisher (the "FOC Date" tag on Third Eye's product pages).
              Midtown takes its Pre-order button away after this day, even though the page and price stay up.
    offers = [link, price] for each shop that has the regular cover. Add 'closed' as a third value when the shop lists it
-            but has no button to buy it. A price on a page does not mean it can be ordered:
+            but has no button to buy it. Use 'open' when Midtown is selling it again after orderBy, such as once it is in stores. A price on a page does not mean it can be ordered:
             - Midtown: open the search results for the title. The comic must show PRE-ORDER or ADD TO CART, not only Wishlist.
             - Third Eye: "available" must be true in /search/suggest.json for that exact cover. */
 const NEW = [

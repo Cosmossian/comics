@@ -19,7 +19,7 @@ const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOff
 const daysTo = s => Math.round((day(s) - day(today())) / 864e5);
 const short = s => day(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 function market(c) {
-  const all = c.offers.map(([link, price, state]) => ({ link, price, shop: shopOf(link), open: state !== 'closed' && !(link[0] === 'M' && c.orderBy && today() > c.orderBy) }));
+  const all = c.offers.map(([link, price, state]) => ({ link, price, shop: shopOf(link), open: state === 'open' || state !== 'closed' && !(link[0] === 'M' && c.orderBy && today() > c.orderBy) }));
   const open = all.filter(o => o.open).sort((a, b) => a.price - b.price);
   return { best: open[0], more: open.slice(1), closed: all.filter(o => !o.open), any: open[0] || all[0] };
 }
