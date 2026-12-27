@@ -45,7 +45,7 @@ const NEW = [
   { id: 'absolute-black-canary-1', pub: 'DC', title: 'Absolute Black Canary', no: '#1 one-shot', date: '2027-01-20', by: 'Pornsak Pichetshote, Belén Ortega',
     price: 3.24, cover: 4.99, link: 'M:2617129-absolute-black-canary-1-one-shot-cover-a-regular-belen-ortega-cover-dc-all-in/', rating: 4.1, art: 'sound', c: ['#ffe100', '#111'],
     text: 'Dinah Lance gets the spotlight in a story set between Absolute Green Arrow #6 and #7.',
-    why: 'Same writer as the main series, and it is part of your Absolute run.' },
+    why: 'Same writer as the main series, and it is part of the Absolute run.' },
   { id: 'jl-godzilla-kong-3-1', pub: 'DC', title: 'Justice League vs. Godzilla vs. Kong III', no: '#1 of 6', date: '2027-02-10', by: 'Brian Buccellato, Christian Duce',
     price: 4.99, cover: 4.99, link: 'G:4583973/justice-league-vs-godzilla-vs-kong-iii-1', shopNote: 'Cover price. Opens an info page, since I only found a six-cover bundle for sale.', rating: 3.9, art: 'claw', c: ['#0095b6', '#ff3b30'],
     text: 'The Crime Syndicate, the League’s evil doubles, invade Earth and bring their own monstrous Titans with them.',

@@ -17,74 +17,191 @@ const label = n => (/^\d/.test(n) ? '#' + n : n);
 /* ---------- Turn the data into one catalog of items ---------- */
 const items = new Map();
 for (const r of RUNS) {
-  r.list = r.issues.map(([n, price, state, link, note, date]) => ({ key: r.id + ':' + n, run: r, n, price, state, link, note, date, title: r.name + ' ' + label(n), start: 'want' }));
-  r.vols = r.books.map(([n, name, price, link, holds, date]) => ({ key: r.id + ':v' + n, run: r, vol: n, name, price, link, date, holds: span(holds), title: r.name + ' Vol. ' + n + ': ' + name, start: '' }));
+  r.list = r.issues.map(([n, price, state, link, note, date]) => ({ key: r.id + ':' + n, run: r, n, price, state, link, note, date, title: r.name + ' ' + label(n) }));
+  r.vols = r.books.map(([n, name, price, link, holds, date]) => ({ key: r.id + ':v' + n, run: r, vol: n, name, price, link, date, holds: span(holds), title: r.name + ' Vol. ' + n + ': ' + name }));
   for (const i of r.list) { i.book = r.vols.find(v => v.holds.includes(i.n)); items.set(i.key, i); }
   for (const v of r.vols) items.set(v.key, v);
 }
 for (const c of NEW) {
   /* Black Canary is in both places, so both places share one entry */
   c.key = c.id === 'absolute-black-canary-1' ? 'green-arrow:Black Canary' : c.id;
-  if (!items.has(c.key)) items.set(c.key, { key: c.key, title: c.title + ' ' + c.no, price: c.price, link: c.link, date: c.date, start: c.id === 'absolute-justice-1' ? 'want' : '' });
+  if (!items.has(c.key)) items.set(c.key, { key: c.key, title: c.title + ' ' + c.no, price: c.price, link: c.link, date: c.date });
 }
 const allIssues = RUNS.flatMap(r => r.list);
+items.set('absolute-run', { key: 'absolute-run', title: 'The whole Absolute run', hidden: true });
 
 /* ---------- Saved choices ----------
+   Every list belongs to one account and starts empty. Nothing about a list is kept in this file or in data.js.
    saved[key] = { s: status } or, for comics added by hand, { s, title, price, link }.
-   Everything not in here still has its starting status. */
-const STORE = 'pull-list-v1';
-let saved = {}, cloud = null, waiting = {}, mode = 'singles', pub = 'all', filter = 'all';
-try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; mode = localStorage.getItem(STORE + '-mode') || mode; } catch {}
+   saved[RUN] = { s: 'want' } means "I want the whole Absolute run", so every issue counts as wanted, and so does Absolute Justice #1. */
+const RUN = 'absolute-run', MODE = 'pull-list-mode';
+let saved = {}, mode = 'singles', pub = 'all', filter = 'all';
+let store = null;        /* where this account's list is kept: { put(key, value) } */
+let account = 'loading'; /* loading, out (nobody signed in), in, setup (table missing), off (no saving possible) */
+let who = '', signIn = null, signOut = null;
+try { localStorage.removeItem('pull-list-v1'); mode = localStorage.getItem(MODE) || mode; } catch {}
 
-const status = key => (saved[key] ? saved[key].s : items.get(key)?.start) || '';
+const OFF = window.claude?.use ? 'Lists can’t be saved here right now. Sign in to Claude and reopen this page.' : 'Sign-in could not load. Check your connection and reload the page.';
+
+const wantsRun = () => saved[RUN]?.s === 'want';
+const base = key => (wantsRun() && (items.get(key)?.n || key === 'absolute-justice-1') ? 'want' : '');
+const status = key => (saved[key] ? saved[key].s : base(key)) || '';
 const inBook = i => i.book && status(i.book.key) === 'have';
 const have = i => status(i.key) === 'have' || inBook(i);
 /* An issue inside a book you own counts as owned */
 const counted = o => (o.n && status(o.key) && inBook(o) ? 'have' : status(o.key));
 
+/* True when a change can be saved. Otherwise says why, and opens sign in where there is one. */
+function ready() {
+  if (account === 'in') return true;
+  if (account === 'loading') toast('Your list is still loading. Try again in a moment.');
+  else if (account === 'setup') toast('Lists are not set up on this site yet.');
+  else if (signIn) signIn('in');
+  else toast(OFF);
+  return false;
+}
+const queue = {}, busy = {};
 function keep(key, value) {
   saved[key] = value;
-  try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch {}
-  if (cloud) send(key); else waiting[key] = 1;
+  const to = store;
+  busy[key] = (busy[key] || 0) + 1;
+  queue[key] = (queue[key] || Promise.resolve()).then(() => to.put(key, value))
+    .catch(() => { if (to === store) toast('That change did not save. Check your connection and try again.'); })
+    .finally(() => { if (!--busy[key]) delete busy[key]; });
 }
-const queue = {};
-function send(key) {
-  const id = key.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  queue[key] = (queue[key] || Promise.resolve()).then(() => cloud.doc(id).set({ key, ...saved[key] }))
-    .catch(() => toast('That change did not save. Check your connection and try again.'));
+/* Take a fresh copy of the list, without losing changes still on their way out */
+function receive(rows) {
+  const next = {};
+  for (const [key, v] of rows) if (typeof key === 'string' && v && typeof v === 'object') next[key] = v;
+  for (const k in busy) if (saved[k]) next[k] = saved[k];
+  saved = next;
+  account = 'in';
+  render();
 }
-function setStatus(key, s, quiet) {
-  const before = saved[key], old = status(key), name = (items.get(key) || before).title;
+/* Forget the last account completely before anyone else's list is shown */
+function clear(state) {
+  saved = {}; store = null; account = state; who = '';
+  for (const k in busy) delete busy[k];
+  for (const k in queue) delete queue[k];
+  $('toast').textContent = '';
+  render();
+}
+function setStatus(key, s) {
+  if (!ready()) return;
+  const before = saved[key], old = status(key), name = (items.get(key) || before).title, mine = store;
   keep(key, { ...before, s });
   render();
-  if (!quiet) toast(s ? `${name}: ${LABEL[s]}` : `${name} removed`, () => { keep(key, { ...(before || {}), s: old }); render(); });
+  toast(s ? `${name}: ${LABEL[s]}` : `${name} removed`, () => { if (store !== mine) return; keep(key, { ...(before || {}), s: old }); render(); });
 }
 
-async function connect() {
-  const claude = window.claude;
-  if (!claude?.use) { $('where').textContent = 'Your list is saved in this browser. Use the backup above to move it to another device.'; return; }
-  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+/* On claude.ai, the list belongs to the Claude account that opened the page */
+async function connectClaude() {
+  const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
   const me = db && user && await user.id();
-  if (!me) { $('where').textContent = 'Your list is saved in this browser only.'; return; }
+  if (!me) return clear('off');
   const mine = db.collection('data/users/' + me);
-  const slow = setTimeout(() => { $('where').textContent = 'Your saved list is taking a while to load. What you see may be out of date.'; }, 10000);
+  who = 'your Claude account';
+  store = { put: (key, v) => mine.doc(key.toLowerCase().replace(/[^a-z0-9]+/g, '-')).set({ key, ...v }) };
   mine.onSnapshot(snap => {
-    if (!cloud && snap.metadata?.fromCache) return;
-    clearTimeout(slow);
-    const next = {};
-    for (const d of snap.docs) { const { key, ...rest } = d.data(); if (typeof key === 'string') next[key] = rest; }
-    for (const k in waiting) next[k] = saved[k];
-    if (!cloud) {
-      /* First load: bring over choices made earlier in this browser that never reached the account */
-      for (const k in saved) if (!next[k]) { next[k] = saved[k]; waiting[k] = 1; }
-      saved = next; cloud = mine; Object.keys(waiting).forEach(send); waiting = {};
-    } else if (snap.metadata?.fromCache) return;
-    else saved = next;
-    try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch {}
-    $('where').textContent = 'Your list is saved to your account and follows you to any device where you open this page.';
-    render();
-  }, () => { clearTimeout(slow); cloud = null; $('where').textContent = 'Your saved list could not load. Changes are kept in this browser for now.'; });
+    if (snap.metadata?.fromCache) return;
+    receive(snap.docs.map(d => { const { key, ...rest } = d.data(); return [key, rest]; }));
+  }, () => clear('off'));
 }
+
+/* Everywhere else, use the sign-in shared by the other thatonedrawer.com pages */
+const TABLE = 'comic_list';
+async function connectSite() {
+  const cfg = window.COMICS_CONFIG;
+  await new Promise(done => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+    s.onload = s.onerror = done;
+    document.head.append(s);
+  });
+  if (!window.supabase || !cfg) return clear('off');
+  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  let user = null, visit = 0;
+  async function load() {
+    if (!user) return;
+    const n = visit;
+    const { data, error } = await sb.from(TABLE).select('key,data').eq('user_id', user.id);
+    if (n !== visit) return;
+    if (!error) return receive(data.map(r => [r.key, r.data]));
+    if (/42P01|PGRST205|does not exist|could not find the table|schema cache/i.test(error.code + ' ' + error.message)) { account = 'setup'; render(); }
+    else toast('Your list could not load. Check your connection.');
+  }
+  function enter(session) {
+    const next = session?.user || null;
+    if (next && user && next.id === user.id) return;
+    visit++; user = next;
+    clear(next ? 'loading' : 'out');
+    if (!next) return;
+    const id = next.id;
+    who = next.email.endsWith(cfg.usernameDomain) ? next.email.slice(0, -cfg.usernameDomain.length) : next.email;
+    store = { put: async (key, data) => { const { error } = await sb.from(TABLE).upsert({ user_id: id, key, data, updated_at: new Date().toISOString() }, { onConflict: 'user_id,key' }); if (error) throw error; } };
+    render();
+    load();
+  }
+  signOut = async () => { await Promise.race([sb.auth.signOut({ scope: 'local' }).catch(() => {}), new Promise(r => setTimeout(r, 4000))]); enter(null); };
+  signIn = open => {
+    const up = open === 'up';
+    $('auth-title').textContent = up ? 'Create an account' : 'Sign in';
+    $('auth-hint').textContent = up ? 'Your list is private to your account.' : 'Use the same sign-in as the rest of That One Drawer. A Study username works too.';
+    $('auth-name').textContent = up ? 'Email' : 'Email or username';
+    $('auth-pass').autocomplete = up ? 'new-password' : 'current-password';
+    $('auth-go').textContent = up ? 'Create account' : 'Sign in';
+    $('auth-swap').textContent = up ? 'I have an account' : 'Create an account';
+    $('auth-swap').onclick = () => signIn(up ? 'in' : 'up');
+    $('auth-err').textContent = '';
+    $('auth-form').onsubmit = async e => {
+      e.preventDefault();
+      const raw = $('auth-user').value.trim(), password = $('auth-pass').value;
+      if (!raw || password.length < 6) { $('auth-err').textContent = `Enter your ${up ? 'email' : 'email or username'} and a password of at least 6 characters.`; return; }
+      const email = up || raw.includes('@') ? raw : raw.toLowerCase() + cfg.usernameDomain;
+      $('auth-go').disabled = true;
+      try {
+        const { data, error } = up ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (!data.session) { $('auth-err').textContent = 'Account created. Open the link in the email you were sent, then sign in.'; return; }
+        $('auth').close();
+        enter(data.session);
+      } catch (x) {
+        const m = String(x.message || '');
+        $('auth-err').textContent = /invalid login/i.test(m) ? 'That sign-in and password don’t match.' : /already registered/i.test(m) ? 'That email already has an account. Sign in instead.' : m || 'Couldn’t sign in. Check your connection.';
+      } finally { $('auth-go').disabled = false; }
+    };
+    if (!$('auth').open) $('auth').showModal();
+    $('auth-user').focus();
+  };
+  let first = null;
+  try { first = (await sb.auth.getSession()).data.session; } catch {}
+  enter(first);
+  sb.auth.onAuthStateChange((event, session) => { if (event !== 'INITIAL_SESSION') setTimeout(() => enter(session), 0); });
+  addEventListener('focus', load);
+}
+$('auth-close').addEventListener('click', () => $('auth').close());
+$('auth').addEventListener('close', () => $('auth-form').reset());
+
+function drawAccount() {
+  const site = !!signIn, inn = account === 'in' || (account === 'loading' && who) || (account === 'setup' && who);
+  $('user').hidden = !site;
+  $('user').textContent = inn ? 'Sign out' : 'Sign in';
+  $('gate').hidden = account === 'in';
+  $('mine').hidden = account !== 'in';
+  $('gate-text').textContent = {
+    loading: 'Loading your list.',
+    out: 'Sign in to keep a list of what you want, pre-ordered and own. Only you can see it.',
+    setup: 'Lists are not switched on yet. The site owner needs to run comics-setup.sql once in Supabase.',
+    off: OFF }[account] || '';
+  $('gate-in').hidden = $('gate-up').hidden = !(site && account === 'out');
+  $('where').textContent = account === 'in' ? `This list is private to ${who}. Nobody else who opens this page can see it.` : '';
+  $('run-add').hidden = account === 'loading';
+  $('run-add').textContent = wantsRun() ? 'Take the run off my list' : 'Add the whole run to my list';
+}
+$('user').addEventListener('click', () => (who ? signOut() : signIn('in')));
+$('gate-in').addEventListener('click', () => signIn('in'));
+$('gate-up').addEventListener('click', () => signIn('up'));
+$('run-add').addEventListener('click', () => { if (ready()) setStatus(RUN, wantsRun() ? '' : 'want'); });
 
 let timer;
 function toast(text, undo) {
@@ -128,10 +245,10 @@ function drawHero() {
 
 /* ---------- The Absolute run ----------
    A plan says how to get each issue still needed: as a single or inside a book. */
-function plan(how) {
+function plan(how, mineOnly) {
   const p = { singles: [], books: new Set(), unpriced: new Set() };
   for (const i of allIssues) {
-    if (have(i) || status(i.key) === 'ordered' || !status(i.key)) continue;
+    if (have(i) || status(i.key) === 'ordered' || (mineOnly ? !status(i.key) : saved[i.key]?.s === '')) continue;
     const viaBook = i.state === 'book' || (how === 'books' && i.book?.price);
     if (!viaBook) p.singles.push(i);
     else if (status(i.book.key) !== 'ordered') (i.book.price ? p.books : p.unpriced).add(i.book);
@@ -160,7 +277,7 @@ function drawRun() {
   $('run-sum').textContent = `${total} comics across ${RUNS.length} series, including upcoming pre-orders. ${singles} of them can be had as singles for $10 or less. The other ${total - singles} are in the collected books.`;
   $('run-pct').textContent = `${got} of ${total} collected`;
   $('run-bar').style.width = got / total * 100 + '%';
-  $('routes').innerHTML = [['singles', 'Single issues first', 'Real comics for everything in your price range, books only where the single costs too much.'], ['books', 'Collected books first', 'The cheapest way to read it all. Books for the back issues, then singles from there.']].map(([id, name, text]) => {
+  $('routes').innerHTML = [['singles', 'Single issues first', 'Real comics for everything at $10 or less, books only where the single costs too much.'], ['books', 'Collected books first', 'The cheapest way to read it all. Books for the back issues, then singles from there.']].map(([id, name, text]) => {
     const p = plan(id), n = p.unpriced.size;
     return `<button data-mode="${id}" aria-pressed="${mode === id}"><span>${name}</span><span class="big">${money(p.cost)}</span><span>${p.singles.length} singles and ${p.books.size} books left to buy${n ? `, plus ${n} upcoming book${n > 1 ? 's' : ''} with no price yet` : ''}.</span><span>${text}</span></button>`;
   }).join('');
@@ -180,12 +297,13 @@ function row(o) {
 const open = new Set();
 function drawList() {
   const extra = Object.entries(saved).filter(([k, v]) => !items.has(k) && v.title).map(([key, v]) => ({ key, title: String(v.title), price: Number(v.price) || 0, link: String(v.link || '') }));
-  const every = [...extra, ...items.values()].filter(o => status(o.key));
+  const every = [...extra, ...items.values()].filter(o => !o.hidden && status(o.key));
   const q = $('q').value.trim().toLowerCase();
   const show = every.filter(o => (filter === 'all' || counted(o) === filter) && o.title.toLowerCase().includes(q));
   const n = s => every.filter(o => counted(o) === s).length;
-  const p = plan(mode), other = every.filter(o => status(o.key) === 'want' && !(o.run && o.n)).reduce((t, o) => t + (o.price || 0), 0);
-  $('count').textContent = every.length;
+  const p = plan(mode, true), other = every.filter(o => status(o.key) === 'want' && !(o.run && o.n)).reduce((t, o) => t + (o.price || 0), 0);
+  $('count').textContent = every.length || '';
+  $('count').hidden = !every.length;
   $('stats').innerHTML = [[n('want'), 'I want'], [n('ordered'), 'pre-ordered'], [n('have'), 'I have'], [money(p.cost + other), 'to get the rest, before shipping']].map(([a, b]) => `<div><span class="big">${a}</span><br>${b}</div>`).join('');
   const loose = show.filter(o => !o.run);
   $('list').innerHTML = (loose.length ? `<div class="group"><h2>Comics</h2>${loose.map(row).join('')}</div>` : '') + RUNS.map(r => {
@@ -197,7 +315,7 @@ function drawList() {
 
 function render() {
   const f = document.activeElement?.dataset || {}, y = scrollY;
-  drawNew(); drawRun(); drawList();
+  drawNew(); drawRun(); drawList(); drawAccount();
   scrollTo(0, y);
   /* Keep keyboard focus on the control that was just used */
   const same = f.set ? `[data-set="${CSS.escape(f.set)}"][data-s="${f.s}"]` : f.tick ? `[data-tick="${CSS.escape(f.tick)}"]` : f.mode ? `[data-mode="${f.mode}"]` : f.row ? `[data-row="${CSS.escape(f.row)}"]` : '';
@@ -220,9 +338,9 @@ document.addEventListener('click', e => {
   else if (d.tick) {
     const i = items.get(d.tick);
     if (i.n && inBook(i) && status(d.tick) !== 'have') return toast(`You have this in Vol. ${i.book.vol}.`);
-    setStatus(d.tick, status(d.tick) === d.to ? i.start : d.to);
+    setStatus(d.tick, status(d.tick) === d.to ? base(d.tick) : d.to);
   }
-  else if (d.mode) { mode = d.mode; try { localStorage.setItem(STORE + '-mode', mode); } catch {} render(); }
+  else if (d.mode) { mode = d.mode; try { localStorage.setItem(MODE, mode); } catch {} render(); }
   else if (d.pub) { pub = d.pub; press('pubs', b); drawNew(); }
   else if (d.f) { filter = d.f; press('filters', b); drawList(); }
 });
@@ -233,7 +351,7 @@ $('list').addEventListener('toggle', e => { const g = e.target.dataset.g; if (g)
 $('add').addEventListener('submit', e => {
   e.preventDefault();
   const title = $('f-title').value.trim(), link = $('f-link').value.trim();
-  if (!title) return;
+  if (!title || !ready()) return;
   if (link && !/^https:\/\//.test(link)) return toast('Links need to start with https://');
   const key = 'mine-' + Date.now().toString(36);
   keep(key, { s: $('f-status').value, title, price: Number($('f-price').value) || 0, link });
@@ -245,6 +363,7 @@ $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('backup').value); toast('Backup copied'); } catch { $('backup').select(); toast('Press copy on your keyboard'); }
 });
 $('restore').addEventListener('click', () => {
+  if (!ready()) return;
   try {
     const got = JSON.parse($('backup').value);
     if (!got || typeof got !== 'object' || Array.isArray(got)) throw 0;
@@ -258,5 +377,5 @@ for (const s of document.querySelectorAll('.checked')) s.textContent = nice(CHEC
 /* On thatonedrawer.com, add the bar that every page there shares */
 if (/(^|\.)thatonedrawer\.com$/.test(location.hostname)) { const n = document.createElement('script'); n.src = '/nav.js'; document.head.append(n); }
 drawHero(); render(); route();
-connect();
+window.claude?.use ? connectClaude().catch(() => clear('off')) : connectSite();
 }

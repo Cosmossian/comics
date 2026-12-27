@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pull List</title>
-<meta name="claude:search" content="A comic book tracker with three views: the most anticipated new Marvel and DC comics with projected star ratings, prices and shop links; a checklist of every DC Absolute series issue with a link and price; and a personal list of comics to want, pre-order or own. Bold blue, yellow and red comic-panel look with drawn covers. Also known as a comic pull list, watchlist or collection checklist.">
+<meta name="claude:search" content="A comic book tracker with three views: the most anticipated new Marvel and DC comics with projected star ratings, prices and shop links; a checklist of every DC Absolute series issue with a link and price; and a private, account-based list of comics to want, pre-order or own. Bold blue, yellow and red comic-panel look with drawn covers. Also known as a comic pull list, watchlist or collection checklist.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,8 +16,9 @@
   <nav aria-label="Main">
     <a href="#new" data-view="new">New comics</a>
     <a href="#absolute" data-view="absolute">Absolute run</a>
-    <a href="#mylist" data-view="mylist">My list <b id="count"></b></a>
+    <a href="#mylist" data-view="mylist">My list <b id="count" hidden></b></a>
   </nav>
+  <button id="user" hidden>Sign in</button>
 </header>
 
 <main>
@@ -50,13 +51,14 @@
         <div>
           <h1>Every Absolute comic</h1>
           <p id="run-sum"></p>
+          <button class="btn yellow" id="run-add" hidden>Add the whole run to my list</button>
         </div>
         <div class="meter"><div class="big" id="run-pct"></div><div class="track"><i id="run-bar"></i></div></div>
       </div>
     </div>
     <div class="wrap">
       <div class="routes" id="routes" role="group" aria-label="How to catch up"></div>
-      <p class="note">Single issues here are $10 or less. The collected books cost $10 to $12, a little over your range, but each one holds 5 to 8 issues. They are also the only way I found to get some early issues without paying collector prices.</p>
+      <p class="note">Single issues here are $10 or less. The collected books cost $10 to $12, but each one holds 5 to 8 issues. They are also the only way I found to get some early issues without paying collector prices.</p>
       <div id="runs"></div>
       <p class="fine">Prices and stock were read on <span class="checked"></span>, before shipping. “Check stock” means the shop listed that price but I couldn’t confirm a copy was available.</p>
     </div>
@@ -69,7 +71,11 @@
         <div class="stats" id="stats"></div>
       </div>
     </div>
-    <div class="wrap">
+    <div class="wrap" id="gate">
+      <p id="gate-text">Loading your list.</p>
+      <button class="btn red" id="gate-in" hidden>Sign in</button> <button class="btn" id="gate-up" hidden>Create an account</button>
+    </div>
+    <div class="wrap" id="mine" hidden>
       <form id="add">
         <h2>Add a comic</h2>
         <label class="wide">Title<input id="f-title" required maxlength="120" placeholder="Series and issue number"></label>
@@ -96,7 +102,19 @@
     </div>
   </section>
 </main>
+<dialog id="auth" aria-labelledby="auth-title">
+  <form id="auth-form" novalidate>
+    <h2 id="auth-title">Sign in</h2>
+    <p id="auth-hint"></p>
+    <label><span id="auth-name">Email or username</span><input id="auth-user" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+    <label>Password<input id="auth-pass" type="password"></label>
+    <p id="auth-err" role="alert"></p>
+    <button class="btn red" id="auth-go">Sign in</button>
+    <div class="auth-more"><button class="btn" type="button" id="auth-swap">Create an account</button><button class="btn" type="button" id="auth-close">Cancel</button></div>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
+<script src="config.js"></script>
 <script src="data.js"></script>
 <script src="art.js"></script>
 <script src="app.js"></script>

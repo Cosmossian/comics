@@ -7,6 +7,9 @@ A comic tracker: anticipated Marvel and DC comics, a checklist for the whole DC 
 - `art.js`: the drawn covers.
 - `app.js`: the lists, totals and saving.
 
-It is plain HTML, CSS and JavaScript with no build step. On thatonedrawer.com the list is saved in the browser. "Back up or move my list" on the My list page copies it to another device.
+- `config.js`: Supabase URL and anon key (same project and sign-in as the Library, the Recipe Box and the Study).
+- `comics-setup.sql`: run once in Supabase (SQL Editor, New query, paste, Run). Creates `comic_list`, private to each account.
+
+It is plain HTML, CSS and JavaScript with no build step. Anyone can browse, but a list needs an account, starts empty and is only visible to that account. "Back up or move my list" on the My list page copies a list between accounts.
 
 Star ratings are projections, not reviews. Prices exclude shipping.
