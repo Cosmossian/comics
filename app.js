@@ -16,7 +16,7 @@ const label = n => (/^\d/.test(n) ? '#' + n : n);
 
 /* ---------- Turn the data into one catalog of items ----------
    A run is a set of series with every issue listed. In these public files it is only there locked,
-   in run.txt. The key is saved in the account it belongs to, as saved.catalog = { key }, so only that account sees it.
+   in run.txt. The key is saved in the account it belongs to, as saved.catalog = { unlock: key }, so only that account sees it.
    Unlocked it is { checked, tab, title, runs, covers }. tools/run.mjs locks a new version.
    Each run: { id, name, by, c: [color, color], issues, books, keys }
      keys (optional) = { issue: key } for an issue that was already saved in lists under another key
@@ -358,7 +358,7 @@ function drawList() {
 
 function render() {
   const f = document.activeElement?.dataset || {}, y = scrollY;
-  const key = saved.catalog?.key || '';
+  const key = saved.catalog?.unlock || '';
   if (key !== runKey) useKey(key);
   drawNew(); drawRun(); drawList(); drawAccount();
   $('covers-note').hidden = !window.claude?.use;
@@ -412,7 +412,7 @@ $('restore').addEventListener('click', () => {
   try {
     const got = JSON.parse($('backup').value);
     if (!got || typeof got !== 'object' || Array.isArray(got)) throw 0;
-    for (const [k, v] of Object.entries(got)) if (v && typeof v === 'object' && (k === 'catalog' ? okKey(v.key) : v.s === '' || LABEL[v.s])) keep(k, v);
+    for (const [k, v] of Object.entries(got)) if (v && typeof v === 'object' && (k === 'catalog' ? okKey(v.unlock) : v.s === '' || LABEL[v.s])) keep(k, v);
     render(); toast('List restored');
   } catch { toast('That text is not a backup from this site.'); }
 });
