@@ -10,6 +10,7 @@ const SHOPS = {
   S: ['InStockTrades', 'https://www.instocktrades.com/comingsoon/'],
   C: ['MyComicShop', 'https://www.mycomicshop.com/search?TID='],
   V: ['Vegas Comics', 'https://vegascomics.com/products/'],
+  P: ['Planet Comics', 'https://www.planetcomicsdirect.com/collections/comic-books/products/'],
   W: ['Westfield Comics', 'https://westfieldcomics.com/comic-books/'],
   X: ['Midtown Comics', 'https://www.midtowncomics.com/search?q='],
   G: ['League of Comic Geeks', 'https://leagueofcomicgeeks.com/comic/']
@@ -20,7 +21,7 @@ const SHOPS = {
 const NEW = [
   { id: 'absolute-justice-1', pub: 'DC', title: 'Absolute Justice', no: '#1 of 5', date: '2027-04-07', by: 'Jason Aaron, Juan Ferreyra',
     price: 3.89, cover: 5.99, link: 'M:2626331-absolute-justice-1-cover-a-regular-juan-ferreyra-cover-dc-all-in/', rating: 4.8,
-    text: 'The first Absolute Universe event. Darkseid sends his angels after the heroes of this darker Earth, and Batman, Superman, Wonder Woman, Flash and Green Lantern have to stand together for the first time.',
+    text: 'The first Absolute Universe event. Darkseid sends his angels after the heroes of this darker Earth, and Batman, Superman, Wonder Woman, Flash, Green Lantern and Martian Manhunter have to stand together for the first time.',
     why: 'Aaron already writes Absolute Superman, and DC says it has no tie-ins to buy.', note: 'Shops lock in orders January 11, so pre-order before then.' },
   { id: 'shadow-of-the-bat-1', pub: 'DC', title: 'Batman: Shadow of the Bat', no: '#1', date: '2027-02-24', by: 'Deniz Camp, Javier Rodríguez',
     price: 2.59, cover: 3.99, link: 'M:2626377-batman-shadow-of-the-bat-vol-2-1-cover-a-regular-javier-rodriguez-5th-color-ink-cover-dc-next-level/', rating: 4.7,

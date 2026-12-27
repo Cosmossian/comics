@@ -18,8 +18,9 @@ const label = n => (/^\d/.test(n) ? '#' + n : n);
    A run is a set of series with every issue listed. In these public files it is only there locked,
    in run.txt. The key is saved in the account it belongs to, as saved.catalog = { unlock: key }, so only that account sees it.
    Unlocked it is { checked, tab, title, runs, covers }. tools/run.mjs locks a new version.
-   Each run: { id, name, by, c: [color, color], issues, books, keys }
+   Each run: { id, name, by, c: [color, color], issues, books, keys, titles }
      keys (optional) = { issue: key } for an issue that was already saved in lists under another key
+     titles (optional) = { issue: full title } where the series name plus the issue would read wrong
    Each issue: [issue, price, state, link, note, date]
      state: in = in stock when checked, pre = pre-order, ask = listed at this price but stock was not confirmed,
             book = no single copy found at $10 or less, read it in a book
@@ -36,7 +37,7 @@ function build(catalog) {
   COVERS = { ...PUBLIC_COVERS, ...(RUNS.length ? catalog.covers : {}) };
   items.clear();
   for (const r of RUNS) {
-    r.list = r.issues.map(([n, price, state, link, note, date]) => ({ key: r.keys?.[n] || r.id + ':' + n, run: r, n, price, state, link, note, date, title: r.name + ' ' + label(n) }));
+    r.list = r.issues.map(([n, price, state, link, note, date]) => ({ key: r.keys?.[n] || r.id + ':' + n, run: r, n, price, state, link, note, date, title: r.titles?.[n] || r.name + ' ' + label(n) }));
     r.vols = r.books.map(([n, name, price, link, holds, date]) => ({ key: r.id + ':v' + n, run: r, vol: n, name, price, link, date, holds: span(holds), title: r.name + ' Vol. ' + n + ': ' + name }));
     for (const i of r.list) { i.book = r.vols.find(v => v.holds.includes(i.n)); items.set(i.key, i); }
     for (const v of r.vols) items.set(v.key, v);
