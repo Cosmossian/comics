@@ -128,3 +128,4 @@ input[type=search]{width:160px}
   .row{grid-template-columns:48px minmax(0,1fr) auto}
   .row .pick,.row select{grid-column:1/-1}
 }
+.shut{background:var(--ink);color:var(--bg);padding:8px 14px}

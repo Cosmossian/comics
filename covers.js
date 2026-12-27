@@ -12,7 +12,7 @@ const COVERS = {
 
 function coverUrl(o) {
   if (COVERS[o.key] === '') return ''; /* no cover published yet */
-  const own = COVERS[o.key], [shop, rest = ''] = own ? [] : o.link.split(/:(.*)/);
+  const own = COVERS[o.key], [shop, rest = ''] = own ? [] : (o.pic || o.link).split(/:(.*)/);
   const midtown = typeof own === 'number' ? own : shop === 'M' && parseInt(rest, 10);
   if (midtown) return `https://www.midtowncomics.com/images/PRODUCT/FUL/${midtown}_ful.jpg`;
   if (own) return 'https://shop.thirdeyecomics.com/cdn/shop/files/' + own.replace(/\.(\w+)$/, '_450x.$1');

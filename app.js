@@ -12,12 +12,24 @@ function url(link) {
 }
 const shopOf = link => (link[1] === ':' && SHOPS[link[0]] ? SHOPS[link[0]][0] : '');
 
+/* ---------- Can it be ordered? ----------
+   A shop only counts as open when it had a working order button on the CHECKED date.
+   Midtown stops taking orders after orderBy, so its offers close by themselves on that day, without waiting for a refresh. */
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const daysTo = s => Math.round((day(s) - day(today())) / 864e5);
+const short = s => day(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+function market(c) {
+  const all = c.offers.map(([link, price, state]) => ({ link, price, shop: shopOf(link), open: state !== 'closed' && !(link[0] === 'M' && c.orderBy && today() > c.orderBy) }));
+  const open = all.filter(o => o.open).sort((a, b) => a.price - b.price);
+  return { best: open[0], more: open.slice(1), closed: all.filter(o => !o.open), any: open[0] || all[0] };
+}
+
 /* ---------- Every comic by its key ----------
    PAST comics are no longer shown as new, but stay here so lists that hold them keep working */
 const items = new Map();
 for (const c of [...NEW, ...PAST]) {
   c.key ||= c.id;
-  items.set(c.key, { key: c.key, title: c.title + ' ' + c.no, price: c.price, link: c.link, date: c.date });
+  items.set(c.key, { key: c.key, title: c.title + ' ' + c.no, price: market(c).any.price, link: market(c).any.link, open: !!market(c).best, pic: c.offers[0][0], date: c.date });
 }
 
 /* ---------- Saved choices ----------
@@ -196,27 +208,35 @@ function pick(key) {
   const now = status(key);
   return `<div class="pick" role="group" aria-label="My list">${Object.keys(LABEL).map(s => `<button data-set="${esc(key)}" data-s="${s}" aria-pressed="${now === s}">${LABEL[s]}</button>`).join('')}</div>`;
 }
+function buy(c) {
+  const { best, more, closed } = market(c), left = c.orderBy ? daysTo(c.orderBy) : -1;
+  const see = o => `<a href="${esc(url(o.link))}" target="_blank" rel="noopener">${esc(o.shop)}</a>`;
+  const when = !c.orderBy || c.date <= today() ? '' : left > 0 ? `Order by ${short(c.orderBy)}, ${left} day${left > 1 ? 's' : ''} left.` : left === 0 ? 'Today is the last day to order.' : best ? `The main order date was ${short(c.orderBy)}, so it could sell out.` : '';
+  return `${when ? `<p class="tip">${when}</p>` : ''}<div class="buy">${best
+    ? `<span class="price">${money(best.price)} ${c.cover > best.price ? `<s>${money(c.cover)}</s>` : ''}</span><a class="btn yellow" href="${esc(url(best.link))}" target="_blank" rel="noopener">${c.date > today() ? 'Pre-order' : 'Buy'} at ${esc(best.shop)}</a>`
+    : '<b class="shut">Can’t be ordered right now</b>'}
+    ${more.length ? `<span class="meta">Also ${more.map(o => `${money(o.price)} at ${see(o)}`).join(', ')}</span>` : ''}
+    ${closed.length ? `<span class="meta">Listed but not taking orders: ${closed.map(see).join(', ')}</span>` : ''}</div>`;
+}
 function card(c) {
-  const shop = c.shop || shopOf(c.link), off = c.cover > c.price;
   return `<article class="card"><div class="pic">${cover(items.get(c.key))}</div><div class="body">
     <div><h2>${esc(c.title)} ${esc(c.no)}</h2><p class="meta">${nice(c.date)} · ${esc(c.by)}</p></div>
     <div class="rate"><span class="stars" aria-hidden="true">★★★★★<i style="width:${c.rating * 20}%">★★★★★</i></span>${c.rating.toFixed(1)} out of 5 projected</div>
-    <p>${esc(c.text)}</p><p class="why"><b>Why that score:</b> ${esc(c.why)}</p>${c.note && day(c.date) > new Date() ? `<p class="tip">${esc(c.note)}</p>` : ''}
-    <div class="buy"><span class="price">${money(c.price)} ${off ? `<s>${money(c.cover)}</s>` : ''}</span><a class="btn yellow" href="${esc(url(c.link))}" target="_blank" rel="noopener">${esc(shop)}</a>${c.shopNote ? `<span class="meta">${esc(c.shopNote)}</span>` : ''}</div>
+    <p>${esc(c.text)}</p><p class="why"><b>Why that score:</b> ${esc(c.why)}</p>${buy(c)}
     ${pick(c.key)}</div></article>`;
 }
 function drawNew() {
-  const by = { rating: (a, b) => b.rating - a.rating, date: (a, b) => a.date.localeCompare(b.date), price: (a, b) => a.price - b.price }[$('sort').value];
+  const by = { rating: (a, b) => b.rating - a.rating, date: (a, b) => a.date.localeCompare(b.date), price: (a, b) => (market(a).best?.price ?? 1e9) - (market(b).best?.price ?? 1e9) }[$('sort').value];
   $('cards').innerHTML = NEW.filter(c => pub === 'all' || c.pub === pub).sort(by).map(card).join('');
 }
 function drawHero() {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const next = NEW.filter(c => day(c.date) >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const next = NEW.filter(c => c.date >= today() && market(c).best).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (next) {
-    const days = Math.round((day(next.date).setHours(0, 0, 0, 0) - today) / 864e5);
-    $('next').textContent = `Next up: ${next.title} ${next.no}, ${days ? `in ${days} day${days > 1 ? 's' : ''}` : 'out today'}. ${money(next.price)} at ${next.shop || shopOf(next.link)}.`;
-    $('next-link').href = url(next.link);
-  } else { $('next').textContent = 'Everything here is out now.'; $('next-link').hidden = true; }
+    const days = daysTo(next.date), { best } = market(next);
+    $('next').textContent = `Next up: ${next.title} ${next.no}, ${days ? `in ${days} day${days > 1 ? 's' : ''}` : 'out today'}. ${money(best.price)} at ${best.shop}.`;
+    $('next-link').textContent = `Pre-order at ${best.shop}`;
+    $('next-link').href = url(best.link);
+  } else { $('next').textContent = 'Nothing here can be ordered right now.'; $('next-link').hidden = true; }
   const show = [...NEW].sort((a, b) => b.rating - a.rating).slice(0, 5).reverse();
   const at = [[-88, 12, -15], [88, 12, 15], [-47, 4, -7], [47, 4, 7], [0, 0, 0]];
   $('fan').innerHTML = show.map((c, i) => cover(items.get(c.key), `--x:${at[i][0]}%;--y:${at[i][1]}%;--r:${at[i][2]}deg`)).join('');
@@ -225,7 +245,7 @@ function drawHero() {
 /* ---------- My list ---------- */
 function row(o) {
   const s = status(o.key), link = url(o.link), safe = /^https:\/\//.test(link);
-  const sub = o.date ? nice(o.date) : '';
+  const sub = o.date ? nice(o.date) + (o.open ? '' : ' · can’t be ordered right now') : '';
   const name = safe ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(o.title)}</a>` : esc(o.title);
   return `<div class="row"><div class="thumb">${items.has(o.key) ? cover(o) : ''}</div><div class="t">${name}${sub ? `<small>${esc(sub)}</small>` : ''}</div><span class="cost">${o.price ? money(o.price) : ''}</span>
     <select data-row="${esc(o.key)}" aria-label="Status of ${esc(o.title)}">${Object.entries(LABEL).map(([v, t]) => `<option value="${v}" ${v === s ? 'selected' : ''}>${t}</option>`).join('')}<option value="">Remove</option></select></div>`;
