@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Pull List</title>
-<meta name="claude:search" content="A comic book tracker: a full-screen spotlight and cover wall of anticipated Marvel and DC comics with projected ratings, prices, shop links and last day to order; a page of upcoming dates; comic search; and a private list with want, watching, pre-ordered and have columns and a monthly budget. Dark comic-cover look with halftone dots and yellow. Also known as a comic pull list, watchlist or collection tracker.">
+<meta name="claude:search" content="A comic book tracker: a full-screen spotlight and cover wall of anticipated Marvel and DC comics with projected ratings, prices, shop links and last day to order; a page of everything announced for the next 12 months; comic search; and a private list with want, watching, pre-ordered and have columns and a monthly budget. Dark comic-cover look with halftone dots and yellow. Also known as a comic pull list, watchlist or collection tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@1,75..150,900&family=Onest:wght@400..800&display=swap">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <header class="bar">
   <a class="logo" href="#new">Pull List</a>
   <nav aria-label="Main">
     <a href="#new" data-view="new">New</a>
-    <a href="#dates" data-view="dates">Dates</a>
+    <a href="#dates" data-view="dates">Next 12 months</a>
     <a href="#mylist" data-view="mylist">My list <b id="count" hidden></b></a>
   </nav>
   <form id="find" role="search">
@@ -56,10 +56,20 @@
   </section>
 
   <section id="view-dates" class="view" hidden>
-    <div class="top"><h1>Dates to know</h1>
+    <div class="top"><h1>Next 12 months</h1>
       <div class="tools"><button id="mine-only" aria-pressed="false">Only my list</button><button id="ics">Save to my calendar</button></div></div>
-    <div class="band"><div class="cols" id="months"></div>
-      <p class="fine">Order dates are the last day shops can order from the publisher. After that, some stop selling and others sell what they have left.</p></div>
+    <div id="jump" role="group" aria-label="Jump to a month"></div>
+    <div class="band">
+      <div class="tools">
+        <button data-yearpub="all" aria-pressed="true">All</button><button data-yearpub="DC" aria-pressed="false">DC</button><button data-yearpub="Marvel" aria-pressed="false">Marvel</button>
+        <span class="gap"></span>
+        <button data-kind="all" aria-pressed="true">Everything</button><button data-kind="issue" aria-pressed="false">Single issues</button><button data-kind="book" aria-pressed="false">Books</button>
+        <span class="gap"></span>
+        <button id="firm-only" aria-pressed="false">Confirmed dates only</button>
+      </div>
+      <p class="key"><span class="sure set">Confirmed</span> in the publisher’s listings or open for pre-order. <span class="sure likely">Expected, may move</span> a book listing or news report gives a day. <span class="sure month">Month only</span> announced without a day.</p>
+      <div id="months"></div>
+      <p class="fine">This holds new series, specials and notable books, not every monthly issue. Last checked <span class="checked"></span> and updated every Wednesday. Order dates are the last day shops can order from the publisher.</p></div>
   </section>
 
   <section id="view-search" class="view" hidden>
@@ -127,9 +137,10 @@
 </dialog>
 <p id="covers-note" hidden>Claude pages can’t load pictures from other sites. The real covers are on <a href="https://thatonedrawer.com/comics/" target="_blank" rel="noopener">thatonedrawer.com/comics</a>.</p>
 <div id="toast" role="status"></div>
-<script src="config.js?v=12"></script>
-<script src="data.js?v=12"></script>
-<script src="covers.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="config.js?v=13"></script>
+<script src="data.js?v=13"></script>
+<script src="ahead.js?v=13"></script>
+<script src="covers.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

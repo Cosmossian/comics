@@ -18,19 +18,23 @@ const shopOf = link => (link[1] === ':' && SHOPS[link[0]] ? SHOPS[link[0]][0] : 
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const daysTo = s => Math.round((day(s) - day(today())) / 864e5);
 const short = s => day(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+/* What to call a date, from how firm it is. See ahead.js */
+const SURE = { set: 'Confirmed', likely: 'Expected, may move', month: 'Month only', none: 'No date yet' };
+const firm = c => SURE[c.sure || 'set'];
+const when = (o, full) => !o.date ? 'no date yet' : o.rough || o.sure === 'month' ? day(o.date).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : full ? nice(o.date) : short(o.date);
 function market(c) {
-  const all = c.offers.map(([link, price, state]) => ({ link, price, shop: shopOf(link), open: state === 'open' || state !== 'closed' && !(link[0] === 'M' && c.orderBy && today() > c.orderBy) }));
+  const all = (c.offers || []).map(([link, price, state]) => ({ link, price, shop: shopOf(link), open: state === 'open' || state !== 'closed' && !(link[0] === 'M' && c.orderBy && today() > c.orderBy) }));
   const open = all.filter(o => o.open).sort((a, b) => a.price - b.price);
-  return { best: open[0], more: open.slice(1), closed: all.filter(o => !o.open), any: open[0] || all[0] };
+  return { best: open[0], more: open.slice(1), closed: all.filter(o => !o.open), any: open[0] || all[0] || { price: c.cover || 0, link: c.src?.[1] || '' } };
 }
 
 /* ---------- Every comic by its key ----------
-   PAST comics are no longer shown as new, but stay here so lists that hold them keep working */
-const items = new Map();
-for (const c of [...NEW, ...PAST]) {
+   NEW and AHEAD are what the site shows. PAST comics are no longer shown as new, but stay here so lists that hold them keep working */
+const ALL = [...NEW, ...AHEAD], items = new Map(), byId = new Map(ALL.map(c => [c.id, c]));
+for (const c of [...ALL, ...PAST]) {
   c.key ||= c.id;
   const m = market(c);
-  items.set(c.key, { c, key: c.key, title: c.title + ' ' + c.no, price: m.any.price, link: m.any.link, shop: m.best?.shop || '', open: !!m.best, pic: c.offers[0][0], date: c.date, series: c.title, pub: c.pub });
+  items.set(c.key, { c, key: c.key, title: `${c.title} ${c.no}`.trim(), price: m.any.price, link: m.any.link, shop: m.best?.shop || '', open: !!m.best, pic: c.offers?.[0]?.[0] || '', isbn: c.isbn, date: c.date, rough: c.sure === 'month', series: c.title, pub: c.pub });
 }
 /* A comic from the list, whether it is one of ours, found by search or typed in by hand */
 function item(key) {
@@ -228,14 +232,14 @@ function orderBy(c) {
   return market(c).best ? { text: 'Could sell out', long: `The main order date was ${short(c.orderBy)}, so it could sell out` } : { text: '' };
 }
 function details(c) {
-  const { best, more, closed } = market(c), when = orderBy(c), now = status(c.key), see = o => go(url(o.link), o.shop);
+  const { best, more, closed } = market(c), due = orderBy(c), now = status(c.key), see = o => go(url(o.link), o.shop);
   return `<h2>${esc(c.title)} <span class="no">${esc(c.no)}</span></h2>
-    <p class="meta">${esc(c.pub)}, in stores ${nice(c.date)}. By ${esc(c.by)}.</p>
-    <div class="rate"><span class="stars" aria-hidden="true">★★★★★<i style="width:${c.rating * 20}%">★★★★★</i></span>${c.rating.toFixed(1)} out of 5 projected</div>
+    <p class="meta">${esc(c.pub)}, ${c.date ? 'in stores ' : ''}${when(c, true)}. By ${esc(c.by)}.</p>
+    ${c.rating ? `<div class="rate"><span class="stars" aria-hidden="true">★★★★★<i style="width:${c.rating * 20}%">★★★★★</i></span>${c.rating.toFixed(1)} out of 5 projected</div>` : `<p><span class="sure ${c.sure}">${firm(c)}</span></p>`}
     <p class="story">${esc(c.text)}</p>
-    <p class="why">${esc(c.why)}</p>
-    <div class="buy">${best ? `<span class="price">${money(best.price)}${c.cover > best.price ? ` <s>${money(c.cover)}</s>` : ''}</span>${go(url(best.link), `${c.date > today() ? 'Pre-order' : 'Buy'} at ${best.shop}`, 'btn yellow')}` : '<b class="shut">Can’t be ordered right now</b>'}</div>
-    <p class="terms">${[when.long && `<b>${when.long}.</b>`, more.length && `Also ${more.map(o => `${money(o.price)} at ${see(o)}`).join(', ')}.`, closed.length && `${closed.map(see).join(', ')} lists it but is not taking orders.`].filter(Boolean).join(' ')}</p>
+    ${c.why ? `<p class="why">${esc(c.why)}</p>` : ''}
+    <div class="buy">${best ? `<span class="price">${money(best.price)}${c.cover > best.price ? ` <s>${money(c.cover)}</s>` : ''}</span>${go(url(best.link), `${c.date > today() ? 'Pre-order' : 'Buy'} at ${best.shop}`, 'btn yellow')}` : c.offers ? '<b class="shut">Can’t be ordered right now</b>' : `${c.cover ? `<span class="price">${money(c.cover)}</span>` : ''}<span>${c.cover ? 'Cover price. ' : 'No price yet. '}Look for it at ${find(items.get(c.key))}.</span>`}</div>
+    <p class="terms">${[due.long && `<b>${due.long}.</b>`, more.length && `Also ${more.map(o => `${money(o.price)} at ${see(o)}`).join(', ')}.`, closed.length && `${closed.map(see).join(', ')} lists it but is not taking orders.`, c.src && `Date from ${go(c.src[1], c.src[0])}.`].filter(Boolean).join(' ')}</p>
     <div class="pick" role="group" aria-label="My list">${Object.keys(LABEL).map(s => `<button data-set="${esc(c.key)}" data-s="${s}" aria-pressed="${now === s}">${LABEL[s]}</button>`).join('')}</div>`;
 }
 
@@ -260,59 +264,66 @@ function turn(n) {
   s.scrollTo({ left: b.offsetLeft - s.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
 }
 function drawSoon() {
-  const soon = NEW.filter(c => c.date > today() && c.orderBy >= today() && !['ordered', 'have'].includes(status(c.key)))
+  const soon = ALL.filter(c => c.date > today() && c.orderBy >= today() && !['ordered', 'have'].includes(status(c.key)))
     .sort((a, b) => a.orderBy.localeCompare(b.orderBy) || !!status(b.key) - !!status(a.key)).slice(0, 5);
   $('soon').hidden = !soon.length;
   $('soon-list').innerHTML = soon.map(c => `<button data-open="${esc(c.id)}"><span class="big">${daysTo(c.orderBy)}</span><span>${daysTo(c.orderBy) === 1 ? 'day' : 'days'} left for <b>${esc(c.title)}</b>${status(c.key) ? `<small>On your list: ${LABEL[status(c.key)]}</small>` : ''}</span></button>`).join('');
 }
-function tile(c) {
-  const { best } = market(c), when = orderBy(c), off = best && Math.round((1 - best.price / c.cover) * 100);
+function tile(c, dated) {
+  const { best } = market(c), due = orderBy(c), off = best && Math.round((1 - best.price / c.cover) * 100);
   return `<article class="tile" data-pub="${esc(c.pub)}"><button class="open" data-open="${esc(c.id)}" aria-label="Details for ${esc(c.title)}">${cover(items.get(c.key))}${off > 0 ? `<span class="off">${off}% off</span>` : ''}</button>
     <h3>${esc(c.title)} ${esc(c.no)}</h3>
-    <p class="meta">${short(c.date)} · ★ ${c.rating.toFixed(1)}</p>
-    <p class="state ${best ? (when.left >= 0 && when.left < 21 ? 'hot' : '') : 'shut'}">${best ? when.text || 'Can be ordered' : 'Can’t be ordered'}</p>
-    <div class="buy">${best ? `<span class="price">${money(best.price)}</span>${go(url(best.link), best.shop.replace(' Comics', ''), 'btn')}` : ''}</div>
+    <p class="meta">${when(c)}${c.rating ? ` · ★ ${c.rating.toFixed(1)}` : ''}</p>${dated ? `<p><span class="sure ${c.sure || 'set'}">${firm(c)}</span></p>` : ''}
+    <p class="state ${best ? (due.left >= 0 && due.left < 21 ? 'hot' : '') : c.offers ? 'shut' : 'none'}">${best ? due.text || 'Can be ordered' : c.offers ? 'Can’t be ordered' : 'Not checked at shops yet'}</p>
+    <div class="buy">${best ? `<span class="price">${money(best.price)}</span>${go(url(best.link), best.shop.replace(' Comics', ''), 'btn')}` : c.cover ? `<span class="price">${money(c.cover)}</span>` : ''}</div>
     ${choose(c.key, c.title)}</article>`;
 }
 function drawNew() {
   const cost = c => market(c).best?.price ?? 1e9;
   const by = { rating: (a, b) => b.rating - a.rating, date: (a, b) => a.date.localeCompare(b.date), order: (a, b) => (a.orderBy < today()) - (b.orderBy < today()) || a.orderBy.localeCompare(b.orderBy), price: (a, b) => cost(a) - cost(b), deal: (a, b) => cost(a) / a.cover - cost(b) / b.cover }[$('sort').value];
   const show = NEW.filter(c => (pub === 'all' || c.pub === pub) && !(only && status(c.key))).sort(by);
-  $('cards').innerHTML = show.map(tile).join('') || '<p class="empty">Every comic here is already on your list.</p>';
+  $('cards').innerHTML = show.map(c => tile(c)).join('') || '<p class="empty">Every comic here is already on your list.</p>';
   drawSoon();
   drawSpot();
 }
 function openDetails(c) {
   $('detail-in').innerHTML = `<div class="pic">${cover(items.get(c.key), true)}</div><div class="body">${details(c)}</div>`;
   $('detail').dataset.id = c.id;
+  $('detail').dataset.pub = c.pub;
   if (!$('detail').open) $('detail').showModal();
 }
 
-/* ---------- Dates ---------- */
-let mineOnly = false;
-function events() {
-  const out = [], add = o => {
-    if (o.c?.orderBy >= today() && o.date > today() && !['ordered', 'have'].includes(status(o.key))) out.push({ o, on: o.c.orderBy, what: 'Order by' });
-    if (o.date >= today()) out.push({ o, on: o.date, what: 'In stores' });
-  };
-  for (const c of NEW) if (!mineOnly || status(c.key)) add(items.get(c.key));
-  for (const k in saved) if (!items.has(k) && status(k) && saved[k].title) add(item(k));
-  return out.sort((a, b) => a.on.localeCompare(b.on) || a.what.localeCompare(b.what) * -1);
+/* ---------- Next 12 months ---------- */
+let yearPub = 'all', kind = 'all', firmOnly = false, mineOnly = false;
+/* Every comic on show, in date order. Comics added by search or by hand join in when they have a date. */
+function year() {
+  const end = new Date(day(today()).setFullYear(day(today()).getFullYear() + 1)), last = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, 0)}-31`;
+  const mine = Object.keys(saved).filter(k => !items.has(k) && status(k) && saved[k].title).map(item).filter(o => o.date);
+  return [...ALL, ...mine].filter(c => (!c.date || (c.date >= (c.sure === 'month' ? today().slice(0, 7) : today()) && c.date <= last))
+    && (yearPub === 'all' || c.pub === yearPub) && (kind === 'all' || !!c.book === (kind === 'book'))
+    && (!firmOnly || !c.sure || c.sure === 'set') && (!mineOnly || status(c.key)))
+    .sort((a, b) => (a.sure === 'month') - (b.sure === 'month') || a.date.localeCompare(b.date) || !!a.book - !!b.book || a.title.localeCompare(b.title));
 }
+const due = c => c.orderBy >= today() && c.date > today() && !['ordered', 'have'].includes(status(c.key));
 function drawDates() {
-  const months = Map.groupBy ? Map.groupBy(events(), e => e.on.slice(0, 7)) : events().reduce((m, e) => m.set(e.on.slice(0, 7), [...(m.get(e.on.slice(0, 7)) || []), e]), new Map());
-  $('months').innerHTML = [...months].map(([m, list]) => `<section><h2>${day(m + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2>${list.map(({ o, on, what }) => {
-    const mine = status(o.key), inner = `<span class="when"><b>${day(on).getDate()}</b>${day(on).toLocaleDateString('en-US', { weekday: 'short' })}</span><span class="thumb">${cover(o)}</span><span><small>${what}</small>${esc(o.title)}${mine ? `<small class="mine">${LABEL[mine]}</small>` : ''}</span>`;
-    return o.c ? `<button class="date ${what === 'Order by' ? 'due' : ''}" data-open="${esc(o.c.id)}">${inner}</button>` : `<div class="date">${inner}</div>`;
-  }).join('')}</section>`).join('') || '<p class="empty">Nothing on your list has a date coming up.</p>';
+  const list = year(), months = [];
+  for (let d = day(today().slice(0, 7) + '-01'), i = 0; i < 13; i++, d.setMonth(d.getMonth() + 1)) months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}`);
+  const parts = months.map(m => ({ m, name: day(m + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), out: list.filter(c => c.date.startsWith(m)), orders: list.filter(c => due(c) && c.orderBy.startsWith(m)).sort((a, b) => a.orderBy.localeCompare(b.orderBy)) }))
+    .filter((p, i) => p.out.length || p.orders.length || (i && i < 12 && !mineOnly));
+  const later = list.filter(c => !c.date);
+  if (later.length) parts.push({ m: 'later', name: 'No date yet', out: later, orders: [] });
+  $('jump').innerHTML = parts.map(p => `<button data-jump="${p.m}">${p.m === 'later' ? 'No date' : day(p.m + '-01').toLocaleDateString('en-US', { month: 'short' })} <small>${p.out.length}</small></button>`).join('');
+  $('months').innerHTML = parts.map(p => `<section id="m-${p.m}"><h2>${p.name}</h2>
+    ${p.orders.length ? `<div class="orders"><b>Order by</b>${p.orders.map(c => `<button data-open="${esc(c.id)}"><b>${short(c.orderBy)}</b> ${esc(c.title)}</button>`).join('')}</div>` : ''}
+    ${p.out.length ? `<div class="cards">${p.out.map(c => c.own ? `<article class="tile"><div class="open">${cover(c)}</div><h3>${esc(c.title)}</h3><p class="meta">${when(c)}</p>${choose(c.key, c.title)}</article>` : tile(c, true)).join('')}</div>` : '<p class="empty">Nothing here yet. Marvel and DC usually share their full lists about three months ahead.</p>'}</section>`).join('') || '<p class="empty">Nothing on your list has a date coming up.</p>';
 }
-/* A calendar file with every date on show. Order dates get a reminder the day before. */
+/* A calendar file with every exact date on show. Order dates get a reminder the day before. */
 $('ics').addEventListener('click', () => {
-  const list = events(), t = s => s.replace(/[\\;,]/g, '\\$&'), d = s => s.replace(/-/g, '');
+  const list = year().flatMap(c => { const o = items.get(c.key) || c; return [due(c) && { o, on: c.orderBy, what: 'Order by' }, c.date && c.sure !== 'month' && { o, on: c.date, what: 'In stores', maybe: c.sure === 'likely' }].filter(Boolean); }), t = s => s.replace(/[\\;,]/g, '\\$&'), d = s => s.replace(/-/g, '');
   if (!list.length) return toast('There are no dates to save.');
   const next = s => { const x = day(s); x.setDate(x.getDate() + 1); return `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, 0)}${String(x.getDate()).padStart(2, 0)}`; };
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
-  const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pull List//EN', ...list.flatMap(({ o, on, what }) => ['BEGIN:VEVENT', `UID:${encodeURIComponent(o.key)}-${what === 'Order by' ? 'order' : 'out'}@pull-list`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d(on)}`, `DTEND;VALUE=DATE:${next(on)}`, `SUMMARY:${t(what === 'Order by' ? `Last day to order ${o.title}` : `${o.title} in stores`)}`, ...(what === 'Order by' ? ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Order date tomorrow', 'TRIGGER:-PT15H', 'END:VALARM'] : []), 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
+  const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pull List//EN', ...list.flatMap(({ o, on, what, maybe }) => ['BEGIN:VEVENT', `UID:${encodeURIComponent(o.key)}-${what === 'Order by' ? 'order' : 'out'}@pull-list`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d(on)}`, `DTEND;VALUE=DATE:${next(on)}`, `SUMMARY:${t(what === 'Order by' ? `Last day to order ${o.title}` : `${o.title} in stores${maybe ? ' (expected)' : ''}`)}`, ...(what === 'Order by' ? ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Order date tomorrow', 'TRIGGER:-PT15H', 'END:VALARM'] : []), 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
   a.download = 'comic-dates.ics';
@@ -323,10 +334,10 @@ $('ics').addEventListener('click', () => {
 /* ---------- My list ---------- */
 const find = o => [['Midtown', 'https://www.midtowncomics.com/search?q='], ['Third Eye', 'https://shop.thirdeyecomics.com/search?q=']].map(([n, u]) => go(u + encodeURIComponent(o.title.replace(/[#|:]/g, ' ').replace(/ +/g, ' ')), n)).join(' or ');
 function row(o) {
-  const link = url(o.link), name = /^https:\/\//.test(link) ? go(link, o.title) : esc(o.title), s = status(o.key), when = o.c ? orderBy(o.c) : {};
-  const note = s === 'have' ? '' : !o.own ? (o.open ? (s === 'ordered' ? '' : when.text || `Can be ordered at ${o.shop}`) : s === 'ordered' ? '' : 'Can’t be ordered right now') : s === 'ordered' ? '' : `Look for it at ${find(o)}`;
+  const link = url(o.link), name = /^https:\/\//.test(link) ? go(link, o.title) : esc(o.title), s = status(o.key), due = o.c ? orderBy(o.c) : {};
+  const note = s === 'have' ? '' : !o.own ? (o.open ? (s === 'ordered' ? '' : due.text || `Can be ordered at ${o.shop}`) : s === 'ordered' ? '' : o.c.offers ? 'Can’t be ordered right now' : `Look for it at ${find(o)}`) : s === 'ordered' ? '' : `Look for it at ${find(o)}`;
   return `<div class="row"><button class="star" data-must="${esc(o.key)}" aria-pressed="${o.must}" aria-label="Must-have: ${esc(o.title)}">★</button><div class="thumb">${cover(o)}</div>
-    <div class="t">${name}<small>${[o.date && nice(o.date), note].filter(Boolean).join('. ')}</small></div>
+    <div class="t">${name}<small>${[o.date && when(o, true), note].filter(Boolean).join('. ')}</small></div>
     ${o.own ? `<label class="cost">$<input data-price="${esc(o.key)}" type="number" min="0" step="0.01" inputmode="decimal" value="${o.price || ''}" placeholder="0.00" aria-label="Price of ${esc(o.title)}"></label>` : `<span class="cost">${money(o.price)}</span>`}
     ${choose(o.key, o.title)}</div>`;
 }
@@ -345,7 +356,7 @@ function drawList() {
   let groups;
   if (group === 'shop') {
     const by = new Map();
-    for (const o of show.filter(o => status(o.key) === 'want')) { const k = o.own ? 'Shop not picked yet' : o.shop || 'Can’t be ordered right now'; by.set(k, [...(by.get(k) || []), o]); }
+    for (const o of show.filter(o => status(o.key) === 'want')) { const k = o.own || !o.c.offers ? 'Shop not picked yet' : o.shop || 'Can’t be ordered right now'; by.set(k, [...(by.get(k) || []), o]); }
     groups = [...by].map(([k, l]) => [k, `${plural(l.length, 'comic')}, ${money(total(l))} before shipping`, l]);
   } else if (group === 'series') {
     const by = new Map();
@@ -395,8 +406,8 @@ async function search(q) {
   $('find-out').innerHTML = '';
   if (!words.length) return;
   const part = (id, title) => { $('find-out').insertAdjacentHTML('beforeend', `<section id="${id}"><h2>${title}</h2><div class="cards"><p class="empty">Searching.</p></div></section>`); return $(id).querySelector('.cards'); };
-  const here = NEW.filter(c => words.every(w => `${c.title} ${c.no} ${c.by} ${c.pub}`.toLowerCase().includes(w)));
-  if (here.length) part('hit-new', 'Coming soon').innerHTML = here.map(tile).join('');
+  const here = ALL.filter(c => words.every(w => `${c.title} ${c.no} ${c.by} ${c.pub}`.toLowerCase().includes(w)));
+  if (here.length) part('hit-new', 'Coming soon').innerHTML = here.map(c => tile(c)).join('');
   if (window.claude?.use) { if (!here.length) $('find-out').innerHTML = '<p class="empty">None of the new comics match.</p>'; return; }
 
   /* "Flash 12" looks for the series, then the issue */
@@ -449,7 +460,7 @@ function render() {
   const f = document.activeElement?.dataset || {}, y = scrollY;
   drawNew(); drawDates(); drawList(); drawAccount();
   for (const e of document.querySelectorAll('#find-out select')) { e.value = e.dataset.now = status(e.dataset.row); e.options[0].text = e.value ? 'Remove' : 'Add to my list'; }
-  if ($('detail').open) openDetails(NEW.find(c => c.id === $('detail').dataset.id));
+  if ($('detail').open) openDetails(byId.get($('detail').dataset.id));
   const inClaude = !!window.claude?.use;
   $('covers-note').hidden = !inClaude;
   $('ics').hidden = inClaude;
@@ -473,9 +484,12 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.set) setStatus(d.set, status(d.set) === d.s ? '' : d.s);
   else if (d.pub) { pub = d.pub; for (const x of $('pubs').querySelectorAll('[data-pub]')) x.setAttribute('aria-pressed', x === b); drawNew(); }
+  else if (d.yearpub) { yearPub = d.yearpub; for (const x of document.querySelectorAll('[data-yearpub]')) x.setAttribute('aria-pressed', x === b); drawDates(); }
+  else if (d.kind) { kind = d.kind; for (const x of document.querySelectorAll('[data-kind]')) x.setAttribute('aria-pressed', x === b); drawDates(); }
+  else if (d.jump) $('m-' + d.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (d.spot) { spot = NEW.find(c => c.id === d.spot); drawSpot(); }
   else if (d.turn) turn(+d.turn);
-  else if (d.open) openDetails(NEW.find(c => c.id === d.open));
+  else if (d.open) openDetails(byId.get(d.open));
   else if (d.must) { keep(d.must, { ...saved[d.must], must: !saved[d.must].must }); render(); }
   else if (d.series) openSeries({ ...d });
   else if (d.q) { $('find-q').value = d.q; $('find').requestSubmit(); }
@@ -501,6 +515,7 @@ document.addEventListener('keydown', e => {
 $('detail').addEventListener('click', e => { if (e.target === $('detail') || e.target.closest('#detail-close')) $('detail').close(); });
 $('only').addEventListener('click', () => { only = !only; $('only').setAttribute('aria-pressed', only); drawNew(); });
 $('mine-only').addEventListener('click', () => { mineOnly = !mineOnly; $('mine-only').setAttribute('aria-pressed', mineOnly); drawDates(); });
+$('firm-only').addEventListener('click', () => { firmOnly = !firmOnly; $('firm-only').setAttribute('aria-pressed', firmOnly); drawDates(); });
 $('sort').addEventListener('change', drawNew);
 $('q').addEventListener('input', drawList);
 $('group').addEventListener('change', drawList);

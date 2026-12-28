@@ -4,6 +4,7 @@ A comic tracker: anticipated Marvel and DC comics, the dates to order them by, a
 
 - `index.html`, `styles.css`: the page and its look.
 - `data.js`: the anticipated comics, with price, link and rating. This is the only file to edit when prices or releases change. Update `CHECKED` at the same time. A price on a shop page does not mean the comic can be ordered: the note above `NEW` says how to check.
+- `ahead.js`: everything else announced for the next 12 months, with how firm each date is. The note at the top says what each label means.
 - `covers.js`: where each real cover image comes from. The images load from the shops and are not stored here.
 - `app.js`: the pages, lists, totals, search and saving. Collected books come from Open Library. Single issues come from Comic Vine and need a free key, which each person saves to their own account. Never put a key in this repo.
 
