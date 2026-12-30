@@ -1,6 +1,6 @@
 /* All of the comic data lives here. Update this file and the site updates itself.
    Prices are US dollars before shipping, read from each shop on the date below. */
-const CHECKED = '2026-12-27';
+const CHECKED = '2026-12-30';
 
 /* Short names for the links used below */
 const SHOPS = {

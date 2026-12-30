@@ -8,6 +8,7 @@ const COVERS = {
   'ahsoka-escape-from-thrawn-1': 'marvel-comic-books-star-wars-ahsoka-escape-from-thrawn-1-cover-a-release-date-01-20-2027-75960621174600111-prh-75960621174600111-1264230187.jpg',
   'avengers-incursions-1': 'marvel-comic-books-avengers-incursions-1-cover-a-by-francesco-mobili-release-date-01-20-2027-75960621767000111-prh-75960621767000111-1264230319.jpg',
   'marvel-sfx-thwip-1': 'marvel-comic-books-marvel-sfx-thwip-1-cover-a-release-date-01-27-2027-75960621725000111-prh-75960621725000111-1264230213.jpg',
+  'marvel-universe-kills-deadpool-1': 'marvel-comic-books-the-marvel-universe-kills-deadpool-1-cover-a-release-date-03-17-2027-75960621755700111-prh-75960621755700111-1274229966.jpg',
   'she-hulk-forever-green-1': 'marvel-comic-books-she-hulk-forevergreen-1-cover-a-release-date-03-03-2027-75960621824000111-prh-75960621824000111-1274229898.jpg',
   'deadpool-days-of-future-pest-1': 'marvel-comic-books-deadpool-days-of-future-pest-1-release-date-03-31-2027-75960621836300111-prh-75960621836300111-1274230126.jpg',
   'jl-godzilla-kong-3-1': 'dc-comics-comic-books-justice-league-vs-godzilla-vs-kong-iii-1-of-6-cvr-a-christian-duce-release-date-02-10-2027-76194139752800111-1226dc0195-1268803865.jpg',
